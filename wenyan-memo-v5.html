@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>wenyan-memo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        :root {
+            --primary: #4a6fa5;
+            --primary-light: #6b8fc7;
+            --bg: #f5f4f0;
+            --card-bg: #ffffff;
+            --text: #2c2c2c;
+            --text-dim: #8c8c8c;
+            --green: #4a9e6b;
+            --red: #c75c5c;
+            --border: #e0ded8;
+            --radius: 12px;
+            --transition: 0.2s ease;
+        }
+        html, body {
+            height: 100%;
+            font-family: system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+        }
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        .app {
+            width: 100%;
+            max-width: 860px;
+            height: 100%;
+            max-height: 820px;
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Header */
+        .header {
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+        .logo {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text);
+            letter-spacing: 1px;
+        }
+        .logo span { margin-right: 6px; }
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .file-input-wrap { position: relative; display: inline-block; }
+        .file-input-wrap input[type="file"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+        .file-status {
+            font-size: 12px;
+            color: var(--text-dim);
+        }
+        .file-status.loaded { color: var(--green); }
+
+        .btn {
+            padding: 5px 14px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 13px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: var(--transition);
+            background: #fff;
+            color: var(--text);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            white-space: nowrap;
+        }
+        .btn:hover { background: #f7f6f3; border-color: #c0beb8; }
+        .btn:active { transform: scale(0.97); }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+        .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .btn-primary:hover { background: #3d5f8f; border-color: #3d5f8f; }
+        .btn-success { background: var(--green); color: #fff; border-color: var(--green); }
+        .btn-success:hover { background: #3d8a5a; }
+        .btn-sm { padding: 3px 10px; font-size: 12px; }
+
+        /* Round Bar */
+        .round-bar {
+            padding: 10px 24px 6px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .round-info {
+            font-size: 13px;
+            color: var(--text-dim);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .round-info .badge {
+            background: var(--primary);
+            color: #fff;
+            padding: 1px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .round-info .blank-count { color: var(--text); font-weight: 600; }
+        .round-actions { display: flex; gap: 6px; }
+
+        /* Content */
+        .content {
+            flex: 1;
+            padding: 20px 28px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Article */
+        .article-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        .article-text {
+            line-height: 2.4;
+            font-size: 18px;
+            color: var(--text);
+            text-align: justify;
+            word-break: break-word;
+            letter-spacing: 0.5px;
+        }
+        .article-text .word-token { display: inline; white-space: pre-wrap; }
+
+        /* Blank */
+        .blank-box {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 42px;
+            height: 32px;
+            padding: 0 8px;
+            background: #f7f6f3;
+            border-radius: 6px;
+            border: 1.5px solid #d8d6d0;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            position: relative;
+            overflow: hidden;
+            vertical-align: middle;
+            font-weight: 600;
+            font-size: 17px;
+            color: var(--text);
+            margin: 0 1px;
+            cursor: text;
+        }
+        .blank-box .fill {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            background: var(--green);
+            transform: scaleX(0);
+            transform-origin: left center;
+            transition: transform 0.35s cubic-bezier(0.25, 0.1, 0.25, 1);
+            border-radius: 4px;
+        }
+        .blank-box .char {
+            position: relative;
+            z-index: 2;
+            transition: color 0.15s;
+        }
+        .blank-box.empty .char { color: #b0aea8; font-weight: 400; }
+        .blank-box.filled .char { color: var(--text); }
+        .blank-box.correct .fill { transform: scaleX(1); background: var(--green); }
+        .blank-box.wrong .fill { transform: scaleX(1); background: var(--red); }
+        .blank-box.correct .char { color: #fff; }
+        .blank-box.wrong .char { color: #fff; }
+        .blank-box.active {
+            border-color: var(--primary-light);
+            box-shadow: 0 0 0 2px rgba(107, 143, 199, 0.2);
+        }
+
+        /* Hidden input */
+        .hidden-input {
+            position: absolute;
+            opacity: 0;
+            width: 1px;
+            height: 1px;
+            pointer-events: none;
+            top: 0;
+            left: 0;
+        }
+
+        /* Control Panel */
+        .control-panel {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 8px 0 4px 0;
+            flex-shrink: 0;
+        }
+        .control-panel .btn { padding: 6px 18px; font-size: 14px; }
+        .control-panel .info-badge {
+            font-size: 12px;
+            color: var(--text-dim);
+            background: #f7f6f3;
+            padding: 3px 12px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+        }
+
+        /* Nav Bar */
+        .nav-bar {
+            padding: 6px 24px 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+            border-top: 1px solid var(--border);
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .nav-group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+        .nav-group .btn { padding: 4px 12px; }
+        .nav-progress { font-size: 13px; color: var(--text-dim); }
+        .nav-progress span { color: var(--text); font-weight: 600; }
+
+        /* Empty state */
+        .empty-state {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-dim);
+            text-align: center;
+            gap: 12px;
+        }
+        .empty-state .icon { font-size: 48px; opacity: 0.4; }
+        .empty-state h3 { font-weight: 500; font-size: 18px; color: var(--text); }
+        .empty-state p { font-size: 14px; max-width: 360px; line-height: 1.6; }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: #2c2c2c;
+            color: #fff;
+            padding: 10px 22px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: system-ui, -apple-system, sans-serif;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            transition: transform 0.3s ease, opacity 0.3s ease;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 999;
+            white-space: nowrap;
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+        .toast.success { border-left: 3px solid var(--green); }
+        .toast.error { border-left: 3px solid var(--red); }
+
+        @media (max-width: 640px) {
+            body { padding: 12px; }
+            .app { max-height: 98vh; }
+            .header { padding: 12px 16px; }
+            .round-bar { padding: 8px 16px 4px 16px; }
+            .content { padding: 14px 18px; }
+            .article-text { font-size: 16px; line-height: 2.2; }
+            .blank-box { min-width: 34px; height: 28px; font-size: 15px; padding: 0 6px; }
+            .nav-bar { padding: 4px 16px 10px 16px; }
+            .control-panel .btn { padding: 5px 14px; font-size: 13px; }
+            .logo { font-size: 16px; }
+        }
+        @media (max-width: 420px) {
+            .article-text { font-size: 15px; line-height: 2; }
+            .blank-box { min-width: 28px; height: 24px; font-size: 13px; padding: 0 4px; }
+            .header { padding: 10px 12px; }
+            .content { padding: 10px 14px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<div class="app" id="app">
+    <!-- Header -->
+    <div class="header">
+        <div class="logo"><span>📜</span>文言文背诵 (v5)</div>
+        <div class="header-actions">
+            <div class="file-input-wrap">
+                <button class="btn btn-primary btn-sm">📂 导入文章</button>
+                <input type="file" accept=".txt,.md" id="fileInput">
+            </div>
+            <span class="file-status" id="fileStatus">未导入</span>
+        </div>
+    </div>
+
+    <!-- Round Bar -->
+    <div class="round-bar" id="roundBar">
+        <div class="round-info">
+            <span class="badge" id="roundBadge">第 1 轮</span>
+            <span>挖空 <span class="blank-count" id="blankCount">0</span> / <span id="totalWords">0</span> 词</span>
+        </div>
+        <div class="round-actions">
+            <button class="btn btn-sm" id="nextRoundBtn">下一轮</button>
+            <button class="btn btn-sm" id="resetBtn">重来</button>
+        </div>
+    </div>
+
+    <!-- Content -->
+    <div class="content" id="content"></div>
+
+    <!-- Control Panel -->
+    <div class="control-panel" id="controlPanel" style="display:none;">
+        <button class="btn btn-success" id="checkBtn">检查</button>
+        <span class="info-badge" id="progressHint">填写所有空格后检查</span>
+    </div>
+
+    <!-- Nav Bar -->
+    <div class="nav-bar" id="navBar">
+        <div class="nav-group">
+            <button class="btn btn-sm" id="prevBlankBtn">◀ 上一个空</button>
+            <button class="btn btn-sm" id="nextBlankBtn">下一个空 ▶</button>
+            <button class="btn btn-sm" id="clearAllBtn">清空</button>
+        </div>
+        <div class="nav-progress" id="progressDisplay">
+            <span id="currentBlankIdx">0</span> / <span id="totalBlankCount">0</span>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ============================================================
+    //  STATE
+    // ============================================================
+    let articleText = '';
+    let tokens = [];
+    let blankedIndices = [];
+    let userInputs = {};
+    let currentBlankPos = 0;
+    let currentRound = 1;
+    let blankCount = 0;
+    let checked = false;
+    let isChecking = false;
+    let isAutoJumping = false; 
+    let isComposing = false; 
+
+    // DOM
+    const contentEl = document.getElementById('content');
+    const fileInput = document.getElementById('fileInput');
+    const fileStatus = document.getElementById('fileStatus');
+    const roundBadge = document.getElementById('roundBadge');
+    const blankCountEl = document.getElementById('blankCount');
+    const totalWordsEl = document.getElementById('totalWords');
+    const checkBtn = document.getElementById('checkBtn');
+    const progressHint = document.getElementById('progressHint');
+    const prevBlankBtn = document.getElementById('prevBlankBtn');
+    const nextBlankBtn = document.getElementById('nextBlankBtn');
+    const clearAllBtn = document.getElementById('clearAllBtn');
+    const currentBlankIdxEl = document.getElementById('currentBlankIdx');
+    const totalBlankCountEl = document.getElementById('totalBlankCount');
+    const nextRoundBtn = document.getElementById('nextRoundBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const toastEl = document.getElementById('toast');
+    const controlPanel = document.getElementById('controlPanel');
+    const navBar = document.getElementById('navBar');
+
+    // ============================================================
+    //  TOAST
+    // ============================================================
+    let toastTimer = null;
+    function showToast(msg, type = '') {
+        toastEl.textContent = msg;
+        toastEl.className = 'toast ' + type;
+        clearTimeout(toastTimer);
+        void toastEl.offsetWidth;
+        toastEl.classList.add('show');
+        toastTimer = setTimeout(() => {
+            toastEl.classList.remove('show');
+        }, 2400);
+    }
+
+    // ============================================================
+    //  TOKENIZE
+    // ============================================================
+    function tokenize(text) {
+        const result = [];
+        const regex = /([\u4e00-\u9fa5])|([a-zA-Z0-9]+)|([^\s\u4e00-\u9fa5\w])|(\s+)/g;
+        let match;
+        while ((match = regex.exec(text)) !== null) {
+            const raw = match[0];
+            if (match[1]) {
+                result.push({ text: raw, isWord: true, isChinese: true });
+            } else if (match[2]) {
+                result.push({ text: raw, isWord: true, isChinese: false });
+            } else {
+                result.push({ text: raw, isWord: false, isChinese: false });
+            }
+        }
+        return result;
+    }
+
+    function getBlankableIndices(tokensArr) {
+        const indices = [];
+        for (let i = 0; i < tokensArr.length; i++) {
+            const t = tokensArr[i];
+            if (!t.isWord) continue;
+            if (t.isChinese) {
+                indices.push(i);
+            } else {
+                if (t.text.length >= 2) indices.push(i);
+            }
+        }
+        return indices;
+    }
+
+    function getBlankCountForRound(round, totalBlankable) {
+        if (totalBlankable === 0) return 0;
+        const maxRound = 10;
+        if (round >= maxRound) return totalBlankable;
+        const base = Math.max(1, Math.floor(totalBlankable * 0.08));
+        const increment = Math.max(1, Math.ceil(totalBlankable * 0.12));
+        const count = Math.min(totalBlankable, base + (round - 1) * increment);
+        return Math.max(1, count);
+    }
+
+    function pickRandomIndices(indices, count) {
+        if (count >= indices.length) return [...indices];
+        const shuffled = [...indices];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        return shuffled.slice(0, count);
+    }
+
+    function countChineseChars(str) {
+        const matches = str.match(/[\u4e00-\u9fa5]/g);
+        return matches ? matches.length : 0;
+    }
+
+    // ============================================================
+    //  LOAD ARTICLE
+    // ============================================================
+    function loadArticle(text) {
+        if (!text.trim()) {
+            showToast('文章内容为空', 'error');
+            return;
+        }
+        articleText = text.trim();
+        tokens = tokenize(articleText);
+
+        currentRound = 1;
+        userInputs = {};
+        checked = false;
+        isChecking = false;
+        currentBlankPos = 0;
+
+        initRound(currentRound);
+        fileStatus.textContent = `已导入 (${articleText.length} 字)`;
+        fileStatus.className = 'file-status loaded';
+        showToast(`已导入文章，共 ${articleText.length} 字`, 'success');
+    }
+
+    function initRound(round) {
+        const blankable = getBlankableIndices(tokens);
+        const total = blankable.length;
+        if (total === 0) {
+            blankedIndices = [];
+            blankCount = 0;
+            render();
+            return;
+        }
+        blankCount = getBlankCountForRound(round, total);
+        if (round >= 10) blankCount = total;
+        blankedIndices = pickRandomIndices(blankable, blankCount);
+        blankedIndices.sort((a, b) => a - b);
+
+        userInputs = {};
+        blankedIndices.forEach(idx => { userInputs[idx] = ''; });
+        checked = false;
+        isChecking = false;
+        currentBlankPos = 0;
+
+        roundBadge.textContent = `第 ${round} 轮`;
+        blankCountEl.textContent = blankCount;
+        totalWordsEl.textContent = total;
+
+        render();
+    }
+
+    // ============================================================
+    //  RENDER
+    // ============================================================
+    function render() {
+        if (tokens.length === 0) {
+            contentEl.innerHTML = `
+                <div class="empty-state">
+                    <div class="icon">📜</div>
+                    <h3>还没有文章</h3>
+                    <p>点击「导入文章」按钮，选择 .txt 文件导入要背诵的文言文。</p>
+                </div>
+            `;
+            controlPanel.style.display = 'none';
+            navBar.style.display = 'none';
+            totalWordsEl.textContent = '0';
+            blankCountEl.textContent = '0';
+            return;
+        }
+
+        controlPanel.style.display = 'flex';
+        navBar.style.display = 'flex';
+
+        let html = '';
+        let blankCounter = 0;
+        const blankedSet = new Set(blankedIndices);
+
+        for (let i = 0; i < tokens.length; i++) {
+            const t = tokens[i];
+            if (blankedSet.has(i)) {
+                const val = userInputs[i] || '';
+                const isActive = (currentBlankPos < blankedIndices.length && blankedIndices[currentBlankPos] === i);
+                const charDisplay = val || '\u00A0';
+                const filledClass = val ? 'filled' : 'empty';
+                const activeClass = isActive ? 'active' : '';
+                html += `<span class="word-token"><span class="blank-box ${filledClass} ${activeClass}" data-token-idx="${i}" data-blank-pos="${blankCounter}"><span class="char">${escapeHtml(charDisplay)}</span><span class="fill"></span></span></span>`;
+                blankCounter++;
+            } else {
+                html += `<span class="word-token">${escapeHtml(t.text)}</span>`;
+            }
+        }
+
+        contentEl.innerHTML = `
+            <div class="article-area">
+                <div class="article-text" id="articleText">${html}</div>
+            </div>
+            <input type="text" class="hidden-input" id="hiddenInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        `;
+
+        totalBlankCountEl.textContent = blankedIndices.length;
+        updateBlankNav();
+
+        const hiddenInput = document.getElementById('hiddenInput');
+        if (hiddenInput) {
+            hiddenInput.addEventListener('compositionstart', () => { isComposing = true; });
+            hiddenInput.addEventListener('compositionend', (e) => { 
+                isComposing = false; 
+                handleInputValue(hiddenInput);
+            });
+            hiddenInput.addEventListener('input', () => {
+                if (isComposing) return;
+                handleInputValue(hiddenInput);
+            });
+            setTimeout(() => hiddenInput.focus(), 50);
+        }
+
+        document.querySelectorAll('.blank-box').forEach(box => {
+            box.addEventListener('click', (e) => {
+                const pos = parseInt(box.dataset.blankPos);
+                if (!isNaN(pos) && pos < blankedIndices.length) {
+                    setActiveBlank(pos);
+                }
+            });
+        });
+
+        if (checked) applyCheckedState();
+        updateCheckButton();
+    }
+
+    function setActiveBlank(pos) {
+        currentBlankPos = pos;
+        document.querySelectorAll('.blank-box').forEach(b => b.classList.remove('active'));
+        const box = document.querySelector(`.blank-box[data-token-idx="${blankedIndices[pos]}"]`);
+        if (box) box.classList.add('active');
+        updateBlankNav();
+        const hidden = document.getElementById('hiddenInput');
+        if (hidden) {
+            hidden.value = userInputs[blankedIndices[pos]] || '';
+            hidden.focus();
+            hidden.setSelectionRange(hidden.value.length, hidden.value.length);
+        }
+    }
+
+    function escapeHtml(str) {
+        return str.replace(/[&<>"']/g, function(m) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+        });
+    }
+
+    function updateBlankNav() {
+        if (blankedIndices.length === 0) {
+            currentBlankIdxEl.textContent = '0';
+            totalBlankCountEl.textContent = '0';
+            return;
+        }
+        if (currentBlankPos >= blankedIndices.length) currentBlankPos = blankedIndices.length - 1;
+        if (currentBlankPos < 0) currentBlankPos = 0;
+        currentBlankIdxEl.textContent = currentBlankPos + 1;
+        totalBlankCountEl.textContent = blankedIndices.length;
+    }
+
+    function updateCheckButton() {
+        const allFilled = blankedIndices.every(idx => (userInputs[idx] || '').length > 0);
+        checkBtn.disabled = !allFilled || isChecking;
+        checkBtn.textContent = checked ? '重新检查' : '检查';
+        if (allFilled) progressHint.textContent = '所有空格已填写，点击检查';
+        else progressHint.textContent = '填写所有空格后检查';
+    }
+
+    // ============================================================
+    //  INPUT HANDLER (包含溢出分流逻辑)
+    // ============================================================
+    function handleInputValue(inputEl) {
+        if (isChecking || isAutoJumping) return;
+        if (blankedIndices.length === 0) return;
+        if (currentBlankPos >= blankedIndices.length) currentBlankPos = 0;
+
+        const tokenIdx = blankedIndices[currentBlankPos];
+        const raw = inputEl.value;
+        const filtered = raw.replace(/[^\w\u4e00-\u9fa5]/g, '');
+        
+        const currentTokenObj = tokens[tokenIdx];
+        const originalLen = currentTokenObj.text.length;
+        
+        // 定义单个格子的最大长度：等于原词长度即可（加一点容错）
+        const maxLen = Math.max(originalLen, 1);
+
+        if (filtered.length > maxLen) {
+            // ==========================================
+            // 发生溢出！将多出的字分配给后续的空格
+            // ==========================================
+            const currentPart = filtered.slice(0, maxLen);
+            let overflowPart = filtered.slice(maxLen);
+
+            userInputs[tokenIdx] = currentPart;
+            updateBoxDisplay(tokenIdx, currentPart);
+
+            let nextPos = currentBlankPos + 1;
+            
+            // 循环将溢出的字符塞进后面的格子，直到分完或者没有格子了
+            while (overflowPart.length > 0 && nextPos < blankedIndices.length) {
+                const nextTokenIdx = blankedIndices[nextPos];
+                const nextOriginalLen = tokens[nextTokenIdx].text.length;
+                const nextMaxLen = Math.max(nextOriginalLen, 1);
+                
+                const nextFill = overflowPart.slice(0, nextMaxLen);
+                userInputs[nextTokenIdx] = nextFill;
+                updateBoxDisplay(nextTokenIdx, nextFill);
+                
+                overflowPart = overflowPart.slice(nextMaxLen);
+                nextPos++;
+            }
+
+            // 把焦点移动到最后一个被填写的格子，或者下一个未满的格子
+            const finalFocusPos = Math.min(nextPos, blankedIndices.length - 1);
+            
+            isAutoJumping = true;
+            setTimeout(() => {
+                setActiveBlank(finalFocusPos);
+                isAutoJumping = false;
+                
+                // 判断当前格子是否已经填满了，如果填满了且还有后续空格，就再往后跳一格
+                const focusTokenIdx = blankedIndices[finalFocusPos];
+                const focusText = userInputs[focusTokenIdx] || '';
+                const focusMaxLen = Math.max(tokens[focusTokenIdx].text.length, 1);
+                if (focusText.length >= focusMaxLen && finalFocusPos < blankedIndices.length - 1) {
+                    isAutoJumping = true;
+                    setTimeout(() => {
+                        setActiveBlank(finalFocusPos + 1);
+                        isAutoJumping = false;
+                    }, 80);
+                }
+            }, 10);
+
+        } else {
+            // ==========================================
+            // 正常输入，没有溢出
+            // ==========================================
+            if (userInputs[tokenIdx] === filtered) return;
+
+            userInputs[tokenIdx] = filtered;
+            checked = false;
+            updateBoxDisplay(tokenIdx, filtered);
+            updateCheckButton();
+
+            // 满字自动跳下一个的逻辑
+            const originalChineseCount = countChineseChars(currentTokenObj.text);
+            const inputChineseCount = countChineseChars(filtered);
+
+            if (originalChineseCount > 0 && inputChineseCount >= originalChineseCount) {
+                if (currentBlankPos < blankedIndices.length - 1) {
+                    isAutoJumping = true;
+                    setTimeout(() => {
+                        setActiveBlank(currentBlankPos + 1);
+                        isAutoJumping = false;
+                    }, 80);
+                } else {
+                    inputEl.blur();
+                }
+            } else {
+                inputEl.setSelectionRange(filtered.length, filtered.length);
+            }
+        }
+    }
+
+    // 辅助函数：只更新单个格子的 UI
+    function updateBoxDisplay(tokenIdx, val) {
+        const box = document.querySelector(`.blank-box[data-token-idx="${tokenIdx}"]`);
+        if (box) {
+            const charSpan = box.querySelector('.char');
+            charSpan.textContent = val || '\u00A0';
+            box.classList.remove('correct', 'wrong');
+            box.classList.toggle('filled', !!val);
+            box.classList.toggle('empty', !val);
+            const fill = box.querySelector('.fill');
+            if (fill) fill.style.transform = 'scaleX(0)';
+        }
+        updateCheckButton();
+    }
+
+    // ============================================================
+    //  CHECK
+    // ============================================================
+    function onCheck() {
+        if (isChecking) return;
+        if (blankedIndices.length === 0) return;
+        const allFilled = blankedIndices.every(idx => (userInputs[idx] || '').length > 0);
+        if (!allFilled) {
+            showToast('请先填写所有空格', 'error');
+            return;
+        }
+
+        isChecking = true;
+        checked = true;
+
+        document.querySelectorAll('.blank-box').forEach(box => {
+            box.classList.remove('correct', 'wrong', 'checking');
+            const fill = box.querySelector('.fill');
+            if (fill) fill.style.transform = 'scaleX(0)';
+        });
+
+        let delay = 0;
+        let correctCount = 0;
+
+        blankedIndices.forEach((tokenIdx, pos) => {
+            const box = document.querySelector(`.blank-box[data-token-idx="${tokenIdx}"]`);
+            if (!box) return;
+            const correctText = tokens[tokenIdx].text.toLowerCase();
+            const userVal = (userInputs[tokenIdx] || '').toLowerCase().trim();
+            const isCorrect = userVal === correctText;
+
+            setTimeout(() => {
+                if (isCorrect) {
+                    box.classList.add('correct');
+                    correctCount++;
+                } else {
+                    box.classList.add('wrong');
+                }
+                const fill = box.querySelector('.fill');
+                if (fill) fill.style.transform = 'scaleX(1)';
+            }, delay);
+
+            delay += 70;
+        });
+
+        const totalDelay = delay + 300;
+        setTimeout(() => {
+            isChecking = false;
+            const allCorrect = correctCount === blankedIndices.length;
+            if (allCorrect) {
+                const maxBlankable = getBlankableIndices(tokens).length;
+                if (blankCount >= maxBlankable) {
+                    showToast('全部正确！你已经完全掌握这篇课文！', 'success');
+                } else {
+                    showToast('全部正确！点击「下一轮」增加难度', 'success');
+                }
+            } else {
+                showToast(`有 ${blankedIndices.length - correctCount} 处错误，再试试`, 'error');
+            }
+            updateCheckButton();
+        }, totalDelay);
+    }
+
+    function applyCheckedState() {
+        blankedIndices.forEach((tokenIdx) => {
+            const box = document.querySelector(`.blank-box[data-token-idx="${tokenIdx}"]`);
+            if (!box) return;
+            const correctText = tokens[tokenIdx].text.toLowerCase();
+            const userVal = (userInputs[tokenIdx] || '').toLowerCase().trim();
+            const isCorrect = userVal === correctText;
+            box.classList.remove('correct', 'wrong', 'checking');
+            box.classList.add(isCorrect ? 'correct' : 'wrong');
+            const fill = box.querySelector('.fill');
+            if (fill) fill.style.transform = 'scaleX(1)';
+        });
+    }
+
+    // ============================================================
+    //  NAVIGATION & ROUND
+    // ============================================================
+    function goPrevBlank() {
+        if (blankedIndices.length === 0) return;
+        let pos = (currentBlankPos - 1 + blankedIndices.length) % blankedIndices.length;
+        setActiveBlank(pos);
+    }
+
+    function goNextBlank() {
+        if (blankedIndices.length === 0) return;
+        let pos = (currentBlankPos + 1) % blankedIndices.length;
+        setActiveBlank(pos);
+    }
+
+    function clearAllInputs() {
+        if (blankedIndices.length === 0) return;
+        blankedIndices.forEach(idx => { userInputs[idx] = ''; });
+        checked = false;
+        isChecking = false;
+        render();
+        const hidden = document.getElementById('hiddenInput');
+        if (hidden) {
+            hidden.value = '';
+            hidden.focus();
+        }
+        showToast('已清空所有输入', '');
+    }
+
+    function nextRound() {
+        if (tokens.length === 0) return;
+        const totalBlankable = getBlankableIndices(tokens).length;
+        if (blankCount >= totalBlankable) {
+            showToast('已经是最后一轮，所有可挖词都挖空了', 'success');
+            return;
+        }
+        currentRound++;
+        initRound(currentRound);
+        showToast(`进入第 ${currentRound} 轮，挖空 ${blankCount} 处`, '');
+    }
+
+    function resetAll() {
+        if (tokens.length === 0) return;
+        currentRound = 1;
+        initRound(currentRound);
+        showToast('已重置到第 1 轮', '');
+    }
+
+    // ============================================================
+    //  EVENTS
+    // ============================================================
+    fileInput.addEventListener('change', function(e) {
+        const file = this.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => loadArticle(ev.target.result);
+        reader.onerror = () => showToast('读取文件失败', 'error');
+        reader.readAsText(file);
+        fileInput.value = '';
+    });
+
+    checkBtn.addEventListener('click', onCheck);
+    prevBlankBtn.addEventListener('click', goPrevBlank);
+    nextBlankBtn.addEventListener('click', goNextBlank);
+    clearAllBtn.addEventListener('click', clearAllInputs);
+    nextRoundBtn.addEventListener('click', nextRound);
+    resetBtn.addEventListener('click', resetAll);
+
+    document.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                goNextBlank();
+                return;
+            }
+            if (e.key === 'Enter') { e.preventDefault(); onCheck(); }
+            if (e.key === 'Escape') {
+                if (blankedIndices.length === 0) return;
+                const tokenIdx = blankedIndices[currentBlankPos];
+                if (tokenIdx !== undefined) {
+                    userInputs[tokenIdx] = '';
+                    checked = false;
+                    updateBoxDisplay(tokenIdx, '');
+                    const hidden = document.getElementById('hiddenInput');
+                    if (hidden) { hidden.value = ''; }
+                    updateCheckButton();
+                }
+            }
+            return;
+        }
+        if (e.key === 'Enter') { e.preventDefault(); onCheck(); }
+        if (e.key === 'ArrowLeft') goPrevBlank();
+        if (e.key === 'ArrowRight') goNextBlank();
+        if (e.key === 'r' || e.key === 'R') resetAll();
+        if (e.key === 'n' || e.key === 'N') nextRound();
+    });
+
+    document.addEventListener('click', function(e) {
+        if (tokens.length === 0) return;
+        const hidden = document.getElementById('hiddenInput');
+        if (hidden && !e.target.closest('.control-panel') && !e.target.closest('.nav-group') &&
+            !e.target.closest('.header-actions') && !e.target.closest('.blank-box') &&
+            !e.target.closest('.btn')) {
+            hidden.focus();
+        }
+    });
+
+    // ============================================================
+    //  SAMPLE 文言文
+    // ============================================================
+    const SAMPLE_ARTICLE = `山不在高，有仙则名。水不在深，有龙则灵。斯是陋室，惟吾德馨。苔痕上阶绿，草色入帘青。谈笑有鸿儒，往来无白丁。可以调素琴，阅金经。无丝竹之乱耳，无案牍之劳形。南阳诸葛庐，西蜀子云亭。孔子云：何陋之有？`;
+
+    loadArticle(SAMPLE_ARTICLE);
+    //fileStatus.textContent = '示例文章 (可导入 .txt)';
+    fileStatus.className = 'file-status';
+    //showToast('多输入的字会自动向后填充', '');
+
+    // Ctrl+O
+    document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey && e.key === 'o') {
+            e.preventDefault();
+            fileInput.click();
+        }
+    });
+</script>
+
+</body>
+</html>

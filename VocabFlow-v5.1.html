@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📚 VocabFlow</title>
+    <style>
+        /* ===== 全局重置 & 变量 ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        :root {
+            --primary: #4a6fa5;
+            --primary-light: #6b8fc7;
+            --bg: #f5f4f0;
+            --card-bg: #ffffff;
+            --text: #2c2c2c;
+            --text-dim: #8c8c8c;
+            --green: #4a9e6b;
+            --red: #c75c5c;
+            --border: #e0ded8;
+            --radius: 12px;
+            --transition: 0.2s ease;
+        }
+        html, body {
+            height: 100%;
+            font-family: system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+        }
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        /* ===== App 主体 ===== */
+        .app {
+            width: 100%;
+            max-width: 820px;
+            height: 100%;
+            max-height: 800px;
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* ===== Header ===== */
+        .header {
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+        .logo {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text);
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .logo span { font-size: 20px; }
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .file-input-wrap { position: relative; display: inline-block; }
+        .file-input-wrap input[type="file"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+        .file-status {
+            font-size: 12px;
+            color: var(--text-dim);
+        }
+        .file-status.loaded { color: var(--green); }
+
+        /* ===== 通用按钮 ===== */
+        .btn {
+            padding: 5px 14px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 13px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: var(--transition);
+            background: #fff;
+            color: var(--text);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            white-space: nowrap;
+        }
+        .btn:hover { background: #f7f6f3; border-color: #c0beb8; }
+        .btn:active { transform: scale(0.97); }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+        .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .btn-primary:hover { background: #3d5f8f; border-color: #3d5f8f; }
+        .btn-success { background: var(--green); color: #fff; border-color: var(--green); }
+        .btn-success:hover { background: #3d8a5a; }
+        .btn-sm { padding: 3px 10px; font-size: 12px; }
+
+        /* ===== Tabs ===== */
+        .tabs {
+            display: flex;
+            gap: 4px;
+            padding: 0 24px;
+            flex-shrink: 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .tab {
+            padding: 12px 20px 10px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            border-bottom: 2px solid transparent;
+            color: var(--text-dim);
+            background: none;
+            border-top: none;
+            border-left: none;
+            border-right: none;
+            border-radius: 0;
+        }
+        .tab:hover { color: var(--text); }
+        .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+        /* ===== Unit Selector ===== */
+        .unit-selector {
+            padding: 10px 24px 0 24px;
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            flex-shrink: 0;
+        }
+        .unit-btn {
+            padding: 4px 14px;
+            border-radius: 30px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text-dim);
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .unit-btn:hover { border-color: #c0beb8; color: var(--text); }
+        .unit-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+        /* ===== Content ===== */
+        .content {
+            flex: 1;
+            padding: 20px 24px 12px 24px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ===== Study Mode ===== */
+        .study-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+        .study-area .word-big {
+            font-size: 48px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+            color: var(--text);
+        }
+        .study-area .phonetic {
+            font-size: 18px;
+            color: var(--text-dim);
+            margin-bottom: 6px;
+            font-weight: 400;
+        }
+        .study-area .pos-meaning {
+            font-size: 18px;
+            color: var(--text);
+        }
+        .study-area .pos-meaning .pos {
+            color: var(--primary);
+            font-weight: 500;
+            margin-right: 8px;
+        }
+        .study-area .counter {
+            margin-top: 16px;
+            font-size: 13px;
+            color: var(--text-dim);
+        }
+        .study-area .counter span {
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        /* ===== Spell Mode ===== */
+        .spell-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+        }
+        .spell-area .hint {
+            font-size: 20px;
+            color: var(--text-dim);
+            font-weight: 400;
+            text-align: center;
+        }
+        .spell-area .hint .pos {
+            color: var(--primary);
+            font-weight: 500;
+        }
+        .spell-area .hint .meaning {
+            color: var(--text);
+            font-weight: 600;
+            font-size: 22px;
+        }
+        .spell-area .letter-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+            padding: 6px 0;
+            min-height: 66px;
+            align-items: center;
+        }
+        .letter-box {
+            position: relative;
+            width: 46px;
+            height: 54px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            font-weight: 600;
+            background: #f7f6f3;
+            border-radius: 8px;
+            border: 1.5px solid var(--border);
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            color: var(--text);
+            text-transform: lowercase;
+            overflow: hidden;
+        }
+        .letter-box.filled {
+            border-color: #c0beb8;
+        }
+        .letter-box .char {
+            position: relative;
+            z-index: 2;
+            transition: color 0.15s;
+        }
+        .letter-box .fill {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            background: var(--green);
+            transform: scaleX(0);
+            transform-origin: left center;
+            transition: transform 0.35s cubic-bezier(0.25, 0.1, 0.25, 1);
+            border-radius: 6px;
+        }
+        .letter-box.correct .fill { transform: scaleX(1); background: var(--green); }
+        .letter-box.wrong .fill { transform: scaleX(1); background: var(--red); }
+        .letter-box.correct .char { color: #fff; }
+        .letter-box.wrong .char { color: #fff; }
+        .letter-box.empty .char { color: #b0aea8; }
+        .letter-box.active {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(74, 111, 165, 0.2);
+        }
+
+        .spell-input {
+            position: absolute;
+            opacity: 0;
+            width: 1px;
+            height: 1px;
+            pointer-events: none;
+        }
+
+        .spell-controls {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            margin-top: 2px;
+        }
+        .spell-controls .mode-label {
+            font-size: 13px;
+            color: var(--text-dim);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .spell-controls .mode-label label {
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .spell-controls .mode-label input[type="radio"] {
+            accent-color: var(--primary);
+            width: 15px;
+            height: 15px;
+            cursor: pointer;
+        }
+        .spell-result {
+            font-size: 14px;
+            font-weight: 500;
+            min-height: 26px;
+            transition: var(--transition);
+            text-align: center;
+        }
+        .spell-result.success { color: var(--green); }
+        .spell-result.fail { color: var(--red); }
+
+        /* ===== Navigation ===== */
+        .nav-bar {
+            padding: 8px 24px 14px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+            border-top: 1px solid var(--border);
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .nav-group { display: flex; gap: 6px; align-items: center; }
+        .nav-group .btn { padding: 4px 12px; }
+        .nav-progress { font-size: 13px; color: var(--text-dim); }
+        .nav-progress span { color: var(--text); font-weight: 600; }
+
+        /* ===== Empty state ===== */
+        .empty-state {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-dim);
+            text-align: center;
+            gap: 12px;
+        }
+        .empty-state .icon { font-size: 48px; opacity: 0.4; }
+        .empty-state h3 { font-weight: 500; font-size: 18px; color: var(--text); }
+        .empty-state p { font-size: 14px; max-width: 360px; line-height: 1.6; }
+
+        /* ===== Toast ===== */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: #2c2c2c;
+            color: #fff;
+            padding: 10px 22px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: system-ui, -apple-system, sans-serif;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            transition: transform 0.3s ease, opacity 0.3s ease;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 999;
+            white-space: nowrap;
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+        .toast.success { border-left: 3px solid var(--green); }
+        .toast.error { border-left: 3px solid var(--red); }
+
+        /* ===== NEW: JSON 模板弹窗 ===== */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(2px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.2s ease, visibility 0.2s ease;
+        }
+        .modal-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+        .modal-box {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.2);
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            animation: modalFadeIn 0.2s ease;
+        }
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(0.96); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .modal-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 600;
+            font-size: 16px;
+        }
+        .modal-header .close-btn {
+            background: none;
+            border: none;
+            font-size: 22px;
+            line-height: 1;
+            cursor: pointer;
+            color: var(--text-dim);
+            padding: 0 4px;
+            transition: var(--transition);
+        }
+        .modal-header .close-btn:hover {
+            color: var(--text);
+        }
+        .modal-body {
+            padding: 20px;
+            overflow-y: auto;
+            font-size: 14px;
+            line-height: 1.7;
+        }
+        .modal-body p {
+            margin-bottom: 12px;
+            color: var(--text);
+        }
+        .modal-body pre {
+            background: #f7f6f3;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px 16px;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 12.5px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+            margin: 12px 0;
+            color: #1e1e1e;
+        }
+        .modal-body .example-json {
+            background: #edf2f7;
+        }
+        .modal-body .field-note {
+            font-size: 13px;
+            color: var(--text-dim);
+            margin-top: 4px;
+        }
+        .modal-body code {
+            background: #e8e6e0;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 13px;
+        }
+        .modal-footer {
+            padding: 12px 20px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 640px) {
+            body { padding: 12px; }
+            .app { max-height: 98vh; }
+            .header { padding: 12px 16px; }
+            .tabs { padding: 0 16px; }
+            .tab { padding: 10px 14px 8px 14px; font-size: 13px; }
+            .unit-selector { padding: 8px 16px 0 16px; gap: 4px; }
+            .unit-btn { font-size: 11px; padding: 3px 10px; }
+            .content { padding: 14px 16px 8px 16px; }
+            .study-area .word-big { font-size: 36px; }
+            .study-area .phonetic { font-size: 16px; }
+            .study-area .pos-meaning { font-size: 16px; }
+            .spell-area .hint .meaning { font-size: 20px; }
+            .spell-area .hint { font-size: 18px; }
+            .letter-box { width: 38px; height: 46px; font-size: 22px; border-radius: 6px; }
+            .spell-area .letter-row { gap: 5px; min-height: 54px; }
+            .nav-bar { padding: 6px 16px 10px 16px; gap: 6px; }
+            .nav-group .btn { padding: 4px 10px; font-size: 12px; }
+            .header-actions .btn { font-size: 12px; padding: 4px 10px; }
+            .spell-controls { gap: 6px; }
+            .spell-controls .mode-label { font-size: 12px; gap: 6px; }
+            .modal-box { width: 95%; max-height: 85vh; }
+            .modal-body { padding: 16px; font-size: 13px; }
+            .modal-body pre { font-size: 11.5px; padding: 10px 12px; }
+        }
+        @media (max-width: 420px) {
+            .letter-box { width: 30px; height: 38px; font-size: 18px; border-radius: 4px; }
+            .spell-area .letter-row { gap: 4px; min-height: 46px; }
+            .study-area .word-big { font-size: 28px; }
+            .header { padding: 10px 12px; }
+            .content { padding: 10px 12px 6px 12px; }
+            .tabs { padding: 0 12px; }
+            .tab { padding: 8px 10px 6px 10px; font-size: 12px; }
+            .spell-controls .mode-label { font-size: 11px; flex-wrap: wrap; justify-content: center; }
+            .toast { font-size: 12px; padding: 8px 16px; white-space: normal; max-width: 90%; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== TOAST ===== -->
+    <div class="toast" id="toast"></div>
+
+    <!-- ===== APP ===== -->
+    <div class="app" id="app">
+
+        <!-- Header -->
+        <div class="header">
+            <div class="logo">
+                <span>📚</span> 智能背单词
+            </div>
+            <div class="header-actions">
+                <!-- 新增：JSON 模板说明按钮 -->
+                <button class="btn btn-sm" id="jsonTemplateBtn" title="查看 JSON 模板格式">📋 模板格式</button>
+                <div class="file-input-wrap">
+                    <button class="btn btn-primary btn-sm">📂 加载词库</button>
+                    <input type="file" accept=".json" id="fileInput">
+                </div>
+                <span class="file-status" id="fileStatus">未加载</span>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs" id="tabs">
+            <button class="tab active" data-mode="study">📖 背单词</button>
+            <button class="tab" data-mode="spell">✍️ 拼写检查</button>
+        </div>
+
+        <!-- Unit Selector -->
+        <div class="unit-selector" id="unitSelector">
+            <!-- 由 JS 动态生成 -->
+        </div>
+
+        <!-- Content -->
+        <div class="content" id="content">
+            <!-- 由 JS 动态渲染 -->
+        </div>
+
+        <!-- Navigation -->
+        <div class="nav-bar" id="navBar">
+            <div class="nav-group">
+                <button class="btn btn-sm" id="prevBtn">◀ 上一个</button>
+                <button class="btn btn-sm" id="nextBtn">下一个 ▶</button>
+                <button class="btn btn-sm" id="randomBtn">🎲 随机</button>
+            </div>
+            <div class="nav-progress" id="progressDisplay">
+                <span id="currentIdx">0</span> / <span id="totalCount">0</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== JSON 模板弹窗 ===== -->
+    <div class="modal-overlay" id="jsonModalOverlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <span>📋 JSON 词库模板格式</span>
+                <button class="close-btn" id="jsonModalCloseBtn">✕</button>
+            </div>
+            <div class="modal-body">
+                <p>你的 JSON 文件应该是一个 <code>对象</code>，其中每个 <code>key</code> 是单元名（如 <code>"Unit 1"</code>），对应的值是一个<strong>单词数组</strong>。</p>
+                <p>每个单词对象需要包含以下字段：</p>
+                <pre class="example-json">{
+  "Unit 1": [
+    {
+      "word": "example",
+      "phonetic": "/ɪɡˈzɑːmpl/",
+      "pos": "n.",
+      "meaning": "例子，范例"
+    },
+    {
+      "word": "sample",
+      "phonetic": "/ˈsɑːmpl/",
+      "pos": "n.",
+      "meaning": "样本，样品"
+    }
+  ],
+  "Unit 2": [
+    {
+      "word": "study",
+      "phonetic": "/ˈstʌdi/",
+      "pos": "v./n.",
+      "meaning": "学习，研究"
+    }
+  ]
+}</pre>
+                <p><strong>字段说明：</strong></p>
+                <ul style="margin-left: 20px; margin-bottom: 12px; color: var(--text);">
+                    <li><code>word</code>（必填）：英文单词，拼写检查会使用此字段</li>
+                    <li><code>phonetic</code>（可选）：音标，显示在背单词模式中</li>
+                    <li><code>pos</code>（可选）：词性，如 n. / v. / adj.</li>
+                    <li><code>meaning</code>（必填）：中文释义，拼写检查会显示此提示</li>
+                </ul>
+                <p class="field-note">💡 单元名称可以自由命名（如 "Unit 1", "Lesson A", "Chapter 2"），程序会自动识别所有数组类型的 key 并生成单元按钮。</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" id="jsonModalOkBtn">知道了</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        //  DATA
+        // ============================================================
+        let allWords = [];
+        let availableUnits = ['all']; // 记录所有出现的单元
+        let currentUnit = 'all';
+        let currentMode = 'study';
+        let currentIndex = 0;
+
+        // Spell state
+        let spellInput = '';
+        let spellChecked = false;
+        let spellMode = 'realtime';
+        let isOverallChecking = false;
+        let autoNextTimer = null;
+
+        // DOM refs
+        const contentEl = document.getElementById('content');
+        const fileInput = document.getElementById('fileInput');
+        const fileStatus = document.getElementById('fileStatus');
+        const tabs = document.getElementById('tabs');
+        const unitSelector = document.getElementById('unitSelector');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const randomBtn = document.getElementById('randomBtn');
+        const currentIdxEl = document.getElementById('currentIdx');
+        const totalCountEl = document.getElementById('totalCount');
+        const toastEl = document.getElementById('toast');
+
+        // JSON 模板弹窗元素
+        const jsonTemplateBtn = document.getElementById('jsonTemplateBtn');
+        const jsonModalOverlay = document.getElementById('jsonModalOverlay');
+        const jsonModalCloseBtn = document.getElementById('jsonModalCloseBtn');
+        const jsonModalOkBtn = document.getElementById('jsonModalOkBtn');
+
+        // ============================================================
+        //  TOAST
+        // ============================================================
+        let toastTimer = null;
+        function showToast(msg, type = '') {
+            toastEl.textContent = msg;
+            toastEl.className = 'toast ' + type;
+            clearTimeout(toastTimer);
+            void toastEl.offsetWidth;
+            toastEl.classList.add('show');
+            toastTimer = setTimeout(() => {
+                toastEl.classList.remove('show');
+            }, 2400);
+        }
+
+        // ============================================================
+        //  JSON 模板弹窗控制
+        // ============================================================
+        function openJsonModal() {
+            jsonModalOverlay.classList.add('show');
+        }
+        function closeJsonModal() {
+            jsonModalOverlay.classList.remove('show');
+        }
+        jsonTemplateBtn.addEventListener('click', openJsonModal);
+        jsonModalCloseBtn.addEventListener('click', closeJsonModal);
+        jsonModalOkBtn.addEventListener('click', closeJsonModal);
+        jsonModalOverlay.addEventListener('click', (e) => {
+            if (e.target === jsonModalOverlay) closeJsonModal();
+        });
+        // ESC 关闭弹窗（如果弹窗开着）
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && jsonModalOverlay.classList.contains('show')) {
+                closeJsonModal();
+                e.stopPropagation();
+            }
+        });
+
+        // ============================================================
+        //  DATA LOADING (核心：自动识别所有 Unit)
+        // ============================================================
+        function loadDataFromJSON(json) {
+            try {
+                const data = typeof json === 'string' ? JSON.parse(json) : json;
+                const words = [];
+                const units = [];
+
+                // 遍历 JSON 中所有的 key
+                for (const key in data) {
+                    // 只要这个 key 对应的值是数组，就认为是一个单元
+                    if (Array.isArray(data[key]) && data[key].length > 0) {
+                        units.push(key);
+                        for (const item of data[key]) {
+                            words.push({ ...item, unit: key });
+                        }
+                    }
+                }
+
+                if (words.length === 0) {
+                    showToast('⚠️ 未找到有效单词数据', 'error');
+                    return false;
+                }
+                
+                allWords = words;
+                // 按字母/拼音排序一下单元，让显示更整齐
+                availableUnits = ['all', ...units.sort()];
+                currentUnit = 'all';
+                currentIndex = 0;
+                
+                renderUnitSelector(); // 渲染顶部的按钮
+                resetSpellState();
+                render();
+                
+                fileStatus.textContent = `✅ ${words.length} 个单词`;
+                fileStatus.className = 'file-status loaded';
+                showToast(`✅ 成功加载 ${words.length} 个单词，共 ${units.length} 个单元！`, 'success');
+                return true;
+            } catch (e) {
+                showToast('❌ JSON 解析失败: ' + e.message, 'error');
+                return false;
+            }
+        }
+
+        // 动态渲染单元按钮
+        function renderUnitSelector() {
+            let html = '';
+            availableUnits.forEach(unit => {
+                const isActive = unit === currentUnit ? 'active' : '';
+                const label = unit === 'all' ? '📦 全部' : unit;
+                html += `<button class="unit-btn ${isActive}" data-unit="${unit}">${label}</button>`;
+            });
+            unitSelector.innerHTML = html;
+        }
+
+        fileInput.addEventListener('change', function(e) {
+            const file = this.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(ev) {
+                loadDataFromJSON(ev.target.result);
+            };
+            reader.onerror = function() {
+                showToast('❌ 读取文件失败', 'error');
+            };
+            reader.readAsText(file);
+            fileInput.value = '';
+        });
+
+        // ============================================================
+        //  HELPERS
+        // ============================================================
+        function getFilteredWords() {
+            if (currentUnit === 'all') return allWords;
+            return allWords.filter(w => w.unit === currentUnit);
+        }
+
+        function getCurrentWord() {
+            const list = getFilteredWords();
+            if (list.length === 0) return null;
+            if (currentIndex >= list.length) currentIndex = list.length - 1;
+            if (currentIndex < 0) currentIndex = 0;
+            return list[currentIndex];
+        }
+
+        function getTotal() {
+            return getFilteredWords().length;
+        }
+
+        function resetSpellState() {
+            spellInput = '';
+            spellChecked = false;
+            isOverallChecking = false;
+            clearAutoNext();
+        }
+
+        function clearAutoNext() {
+            if (autoNextTimer) {
+                clearTimeout(autoNextTimer);
+                autoNextTimer = null;
+            }
+        }
+
+        // ============================================================
+        //  RENDER
+        // ============================================================
+        function render() {
+            const list = getFilteredWords();
+            const total = list.length;
+            totalCountEl.textContent = total;
+
+            if (total === 0) {
+                contentEl.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">📭</div>
+                        <h3>暂无单词</h3>
+                        <p>请点击「加载词库」按钮，选择 <strong>1.json</strong> 文件导入单词。</p>
+                        <p style="font-size:13px; margin-top:8px;">首次使用？点击右上角「📋 模板格式」查看 JSON 示例</p>
+                    </div>
+                `;
+                currentIdxEl.textContent = 0;
+                return;
+            }
+
+            if (currentIndex >= total) currentIndex = total - 1;
+            if (currentIndex < 0) currentIndex = 0;
+            currentIdxEl.textContent = currentIndex + 1;
+
+            const word = list[currentIndex];
+            if (!word) {
+                contentEl.innerHTML = `<div class="empty-state"><h3>⚠️ 数据异常</h3></div>`;
+                return;
+            }
+
+            if (currentMode === 'study') {
+                renderStudy(word);
+            } else {
+                renderSpell(word);
+            }
+        }
+
+        // ---------- Study ----------
+        function renderStudy(word) {
+            contentEl.innerHTML = `
+                <div class="study-area">
+                    <div class="word-big">${word.word}</div>
+                    <div class="phonetic">${word.phonetic || ''}</div>
+                    <div class="pos-meaning">
+                        <span class="pos">${word.pos || ''}</span>
+                        <span>${word.meaning || ''}</span>
+                    </div>
+                    <div class="counter">
+                        ${word.unit || ''} · 第 <span>${currentIndex + 1}</span> / ${getTotal()} 个
+                    </div>
+                </div>
+            `;
+        }
+
+        // ---------- Spell ----------
+        function renderSpell(word) {
+            const correct = word.word.toLowerCase();
+            const len = correct.length;
+
+            let boxesHtml = '';
+            for (let i = 0; i < len; i++) {
+                boxesHtml += `
+                    <div class="letter-box empty" data-index="${i}">
+                        <span class="char">&nbsp;</span>
+                        <span class="fill"></span>
+                    </div>
+                `;
+            }
+
+            const isAllCorrect = spellChecked && spellInput.toLowerCase() === correct;
+
+            contentEl.innerHTML = `
+                <div class="spell-area" id="spellArea">
+                    <div class="hint">
+                        <span class="pos">${word.pos || ''}</span>
+                        <span class="meaning">${word.meaning || ''}</span>
+                    </div>
+                    <div class="letter-row" id="letterRow">
+                        ${boxesHtml}
+                    </div>
+                    <div class="spell-controls">
+                        <div class="mode-label">
+                            <label>
+                                <input type="radio" name="spellMode" value="realtime" ${spellMode === 'realtime' ? 'checked' : ''}>
+                                实时检查
+                            </label>
+                            <label>
+                                <input type="radio" name="spellMode" value="overall" ${spellMode === 'overall' ? 'checked' : ''}>
+                                拼完一起检查
+                            </label>
+                        </div>
+                        ${spellMode === 'overall' ? `
+                            <button class="btn btn-success btn-sm" id="checkOverallBtn">✅ 检查</button>
+                            <button class="btn btn-sm" id="clearSpellBtn">↺ 清空</button>
+                        ` : `
+                            <button class="btn btn-sm" id="clearSpellBtn">↺ 清空</button>
+                        `}
+                    </div>
+                    <div class="spell-result ${isAllCorrect ? 'success' : (spellChecked ? 'fail' : '')}" id="spellResult">
+                        ${spellChecked ? (isAllCorrect ? '🎉 完全正确！' : '❌ 拼写有误，再试试吧') : ''}
+                        ${isOverallChecking ? '⏳ 检查中...' : ''}
+                    </div>
+                    <input type="text" class="spell-input" id="spellHiddenInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+                </div>
+            `;
+
+            if (spellInput) {
+                updateSpellUI(word, spellInput, spellMode, spellChecked);
+            }
+
+            if (spellChecked && spellMode === 'overall' && !isOverallChecking) {
+                applyOverallResult(word);
+            }
+
+            const hiddenInput = document.getElementById('spellHiddenInput');
+            if (hiddenInput) {
+                hiddenInput.value = spellInput;
+                hiddenInput.addEventListener('input', onSpellInput);
+                hiddenInput.addEventListener('blur', () => {
+                    setTimeout(() => {
+                        if (document.activeElement !== hiddenInput) {
+                            hiddenInput.focus();
+                        }
+                    }, 10);
+                });
+                const row = document.getElementById('letterRow');
+                if (row) {
+                    row.addEventListener('click', () => hiddenInput.focus());
+                }
+                setTimeout(() => hiddenInput.focus(), 50);
+            }
+
+            if (spellMode === 'overall') {
+                const checkBtn = document.getElementById('checkOverallBtn');
+                if (checkBtn) checkBtn.addEventListener('click', () => onOverallCheck(word));
+            }
+            const clearBtn = document.getElementById('clearSpellBtn');
+            if (clearBtn) clearBtn.addEventListener('click', onClearSpell);
+
+            document.querySelectorAll('input[name="spellMode"]').forEach(el => {
+                el.addEventListener('change', function() {
+                    spellMode = this.value;
+                    spellChecked = false;
+                    isOverallChecking = false;
+                    spellInput = '';
+                    clearAutoNext();
+                    const hidden = document.getElementById('spellHiddenInput');
+                    if (hidden) hidden.value = '';
+                    render();
+                });
+            });
+        }
+
+        // ---------- Update Spell UI (no re-render) ----------
+        function updateSpellUI(word, input, mode, checked) {
+            const boxes = document.querySelectorAll('.letter-box');
+            const correct = word.word.toLowerCase();
+            const chars = input.split('');
+            const len = correct.length;
+
+            boxes.forEach((box, i) => {
+                const charSpan = box.querySelector('.char');
+                const fill = box.querySelector('.fill');
+                const char = chars[i] || '';
+
+                charSpan.textContent = char || '\u00A0';
+
+                box.classList.remove('correct', 'wrong', 'filled', 'checking');
+                if (char) {
+                    box.classList.add('filled');
+                } else {
+                    box.classList.add('empty');
+                }
+
+                if (fill) {
+                    fill.style.transform = 'scaleX(0)';
+                }
+
+                if (checked && mode === 'overall' && i < len && char) {
+                    const isCorrect = char === correct[i];
+                    box.classList.add(isCorrect ? 'correct' : 'wrong');
+                    if (fill) fill.style.transform = 'scaleX(1)';
+                } else if (mode === 'realtime' && char && i < len) {
+                    const isCorrect = char === correct[i];
+                    box.classList.add(isCorrect ? 'correct' : 'wrong');
+                    if (fill) fill.style.transform = 'scaleX(1)';
+                } else if (mode === 'realtime' && char && i >= len) {
+                    box.classList.add('wrong');
+                    if (fill) fill.style.transform = 'scaleX(1)';
+                }
+            });
+
+            const resultEl = document.getElementById('spellResult');
+            if (resultEl) {
+                if (checked && mode === 'overall') {
+                    const allCorrect = chars.length === len && chars.every((c, i) => c === correct[i]);
+                    resultEl.textContent = allCorrect ? '🎉 完全正确！' : '❌ 拼写有误，再试试吧';
+                    resultEl.className = 'spell-result ' + (allCorrect ? 'success' : 'fail');
+                } else if (mode === 'realtime' && chars.length > 0) {
+                    const allCorrect = chars.length === len && chars.every((c, i) => c === correct[i]);
+                    if (chars.length === len && allCorrect) {
+                        resultEl.textContent = '🎉 完全正确！';
+                        resultEl.className = 'spell-result success';
+                        startAutoNext();
+                    } else if (chars.length > 0) {
+                        resultEl.textContent = '✏️ 继续拼写...';
+                        resultEl.className = 'spell-result';
+                        clearAutoNext();
+                    }
+                } else {
+                    resultEl.textContent = '';
+                    resultEl.className = 'spell-result';
+                    clearAutoNext();
+                }
+            }
+
+            const hidden = document.getElementById('spellHiddenInput');
+            if (hidden) hidden.value = input;
+        }
+
+        // ---------- Apply Overall Result ----------
+        function applyOverallResult(word) {
+            const boxes = document.querySelectorAll('.letter-box');
+            const correct = word.word.toLowerCase();
+            const chars = spellInput.split('');
+            const len = correct.length;
+
+            boxes.forEach((box, i) => {
+                if (i >= len) return;
+                const char = chars[i] || '';
+                const fill = box.querySelector('.fill');
+                const isCorrect = char === correct[i];
+                box.classList.remove('correct', 'wrong', 'checking');
+                if (isCorrect && char) {
+                    box.classList.add('correct');
+                } else if (char) {
+                    box.classList.add('wrong');
+                }
+                if (fill && char) {
+                    fill.style.transform = 'scaleX(1)';
+                }
+            });
+
+            const resultEl = document.getElementById('spellResult');
+            if (resultEl) {
+                const allCorrect = chars.length === len && chars.every((c, i) => c === correct[i]);
+                resultEl.textContent = allCorrect ? '🎉 完全正确！' : '❌ 拼写有误，再试试吧';
+                resultEl.className = 'spell-result ' + (allCorrect ? 'success' : 'fail');
+                if (allCorrect) {
+                    startAutoNext();
+                }
+            }
+        }
+
+        // ============================================================
+        //  AUTO NEXT
+        // ============================================================
+        function startAutoNext() {
+            clearAutoNext();
+            autoNextTimer = setTimeout(() => {
+                autoNextTimer = null;
+                goNext();
+            }, 1200);
+        }
+
+        // ============================================================
+        //  SPELL INPUT HANDLER
+        // ============================================================
+        function onSpellInput(e) {
+            if (isOverallChecking) return;
+            const input = e.target;
+            const raw = input.value;
+            const word = getCurrentWord();
+            if (!word) return;
+
+            const correct = word.word.toLowerCase();
+            const filtered = raw.replace(/[^a-zA-Z]/g, '').toLowerCase();
+            const maxLen = correct.length;
+            let newVal = filtered.slice(0, maxLen);
+
+            if (newVal !== raw) {
+                input.value = newVal;
+            }
+
+            if (newVal !== spellInput) {
+                spellInput = newVal;
+                spellChecked = false;
+                isOverallChecking = false;
+                clearAutoNext();
+                updateSpellUI(word, spellInput, spellMode, false);
+            }
+
+            input.setSelectionRange(spellInput.length, spellInput.length);
+        }
+
+        // ============================================================
+        //  OVERALL CHECK
+        // ============================================================
+        function onOverallCheck(word) {
+            if (isOverallChecking) return;
+            if (!word) return;
+            const correct = word.word.toLowerCase();
+            if (spellInput.length === 0) {
+                showToast('✏️ 请先输入单词', 'error');
+                return;
+            }
+
+            isOverallChecking = true;
+            spellChecked = true;
+            clearAutoNext();
+
+            const resultEl = document.getElementById('spellResult');
+            if (resultEl) {
+                resultEl.textContent = '⏳ 检查中...';
+                resultEl.className = 'spell-result';
+            }
+
+            const boxes = document.querySelectorAll('.letter-box');
+            const chars = spellInput.split('');
+            const len = correct.length;
+
+            boxes.forEach((box, i) => {
+                box.classList.remove('correct', 'wrong', 'checking');
+                const fill = box.querySelector('.fill');
+                if (fill) fill.style.transform = 'scaleX(0)';
+            });
+
+            let delay = 0;
+            const step = 80;
+
+            boxes.forEach((box, i) => {
+                if (i >= chars.length && i >= len) return;
+                const char = chars[i] || '';
+                const isCorrect = (i < len) && (char === correct[i]);
+
+                setTimeout(() => {
+                    if (i < len && char) {
+                        box.classList.add(isCorrect ? 'correct' : 'wrong');
+                    } else if (i < chars.length && i >= len) {
+                        box.classList.add('wrong');
+                    }
+                    const fill = box.querySelector('.fill');
+                    if (fill && (box.classList.contains('correct') || box.classList.contains('wrong'))) {
+                        fill.style.transform = 'scaleX(1)';
+                    }
+                }, delay);
+
+                delay += step;
+            });
+
+            const totalDelay = delay + 300;
+            setTimeout(() => {
+                isOverallChecking = false;
+                const allCorrect = chars.length === len && chars.every((c, i) => c === correct[i]);
+                if (resultEl) {
+                    resultEl.textContent = allCorrect ? '🎉 完全正确！' : '❌ 拼写有误，再试试吧';
+                    resultEl.className = 'spell-result ' + (allCorrect ? 'success' : 'fail');
+                }
+                if (allCorrect) {
+                    showToast('🎉 完美拼写！', 'success');
+                    startAutoNext();
+                }
+                const hidden = document.getElementById('spellHiddenInput');
+                if (hidden) hidden.focus();
+            }, totalDelay);
+        }
+
+        // ============================================================
+        //  CLEAR SPELL
+        // ============================================================
+        function onClearSpell() {
+            spellInput = '';
+            spellChecked = false;
+            isOverallChecking = false;
+            clearAutoNext();
+            const hidden = document.getElementById('spellHiddenInput');
+            if (hidden) {
+                hidden.value = '';
+                hidden.focus();
+            }
+            const word = getCurrentWord();
+            if (word) {
+                updateSpellUI(word, '', spellMode, false);
+            }
+            const resultEl = document.getElementById('spellResult');
+            if (resultEl) {
+                resultEl.textContent = '';
+                resultEl.className = 'spell-result';
+            }
+            document.querySelectorAll('.letter-box').forEach(box => {
+                box.classList.remove('correct', 'wrong', 'filled', 'checking');
+                box.classList.add('empty');
+                const fill = box.querySelector('.fill');
+                if (fill) fill.style.transform = 'scaleX(0)';
+                const charSpan = box.querySelector('.char');
+                if (charSpan) charSpan.textContent = '\u00A0';
+            });
+        }
+
+        // ============================================================
+        //  NAVIGATION
+        // ============================================================
+        function goPrev() {
+            const list = getFilteredWords();
+            if (list.length === 0) return;
+            currentIndex = (currentIndex - 1 + list.length) % list.length;
+            resetSpellState();
+            render();
+        }
+
+        function goNext() {
+            const list = getFilteredWords();
+            if (list.length === 0) return;
+            currentIndex = (currentIndex + 1) % list.length;
+            resetSpellState();
+            render();
+        }
+
+        function goRandom() {
+            const list = getFilteredWords();
+            if (list.length === 0) return;
+            let newIdx;
+            do {
+                newIdx = Math.floor(Math.random() * list.length);
+            } while (newIdx === currentIndex && list.length > 1);
+            currentIndex = newIdx;
+            resetSpellState();
+            render();
+        }
+
+        prevBtn.addEventListener('click', goPrev);
+        nextBtn.addEventListener('click', goNext);
+        randomBtn.addEventListener('click', goRandom);
+
+        // Keyboard
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT') {
+                if (e.key === 'ArrowLeft' && spellInput.length === 0) {
+                    e.preventDefault();
+                    goPrev();
+                } else if (e.key === 'ArrowRight' && spellInput.length === 0) {
+                    e.preventDefault();
+                    goNext();
+                }
+                if (e.key === 'Escape') {
+                    onClearSpell();
+                }
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    goNext();
+                }
+                return;
+            }
+            if (e.key === 'ArrowLeft') goPrev();
+            if (e.key === 'ArrowRight') goNext();
+            if (e.key === 'r' || e.key === 'R') goRandom();
+            if (e.key === 'Enter') {
+                if (currentMode === 'spell') {
+                    goNext();
+                }
+            }
+        });
+
+        // ============================================================
+        //  TABS
+        // ============================================================
+        tabs.addEventListener('click', function(e) {
+            const tab = e.target.closest('.tab');
+            if (!tab) return;
+            const mode = tab.dataset.mode;
+            if (mode === currentMode) return;
+            currentMode = mode;
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            resetSpellState();
+            render();
+            if (mode === 'spell') {
+                setTimeout(() => {
+                    const hidden = document.getElementById('spellHiddenInput');
+                    if (hidden) hidden.focus();
+                }, 100);
+            }
+        });
+
+        // ============================================================
+        //  UNIT SELECTOR (动态事件委托)
+        // ============================================================
+        unitSelector.addEventListener('click', function(e) {
+            const btn = e.target.closest('.unit-btn');
+            if (!btn) return;
+            const unit = btn.dataset.unit;
+            if (unit === currentUnit) return;
+            currentUnit = unit;
+            document.querySelectorAll('.unit-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentIndex = 0;
+            resetSpellState();
+            render();
+        });
+
+        // ============================================================
+        //  INIT
+        // ============================================================
+        const SAMPLE_DATA = {
+            "Unit 1": [
+                { "word": "example", "phonetic": "/ɪɡˈzɑːmpl/", "pos": "n.", "meaning": "例子，范例" },
+                { "word": "sample", "phonetic": "/ˈsɑːmpl/", "pos": "n.", "meaning": "样本，样品" },
+                { "word": "test", "phonetic": "/test/", "pos": "n./v.", "meaning": "测试，测验" },
+                { "word": "apple", "phonetic": "/ˈæpl/", "pos": "n.", "meaning": "苹果" },
+                { "word": "book", "phonetic": "/bʊk/", "pos": "n.", "meaning": "书，书籍" }
+            ],
+            "Unit 2": [
+                { "word": "study", "phonetic": "/ˈstʌdi/", "pos": "v./n.", "meaning": "学习，研究" },
+                { "word": "learn", "phonetic": "/lɜːn/", "pos": "v.", "meaning": "学习，学会" },
+                { "word": "write", "phonetic": "/raɪt/", "pos": "v.", "meaning": "写，写作" },
+                { "word": "read", "phonetic": "/riːd/", "pos": "v.", "meaning": "阅读" }
+            ],
+            "Unit 3": [
+                { "word": "practice", "phonetic": "/ˈpræktɪs/", "pos": "v./n.", "meaning": "练习，实践" },
+                { "word": "listen", "phonetic": "/ˈlɪsn/", "pos": "v.", "meaning": "听，倾听" },
+                { "word": "speak", "phonetic": "/spiːk/", "pos": "v.", "meaning": "说，讲" }
+            ]
+        };
+
+        loadDataFromJSON(SAMPLE_DATA);
+        fileStatus.className = 'file-status';
+
+        // Ctrl+O 打开文件
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'o') {
+                e.preventDefault();
+                fileInput.click();
+            }
+            // 用数字键 1-9 快速切换前 9 个单元（如果有的话）
+            if (e.key >= '1' && e.key <= '9') {
+                const index = parseInt(e.key);
+                if (availableUnits[index]) {
+                    const btn = document.querySelector(`.unit-btn[data-unit="${availableUnits[index]}"]`);
+                    if (btn) btn.click();
+                }
+            }
+            if (e.key === '0') {
+                const btn = document.querySelector('.unit-btn[data-unit="all"]');
+                if (btn) btn.click();
+            }
+        });
+
+        // 点击空白区域聚焦
+        document.addEventListener('click', function(e) {
+            if (currentMode === 'spell') {
+                const hidden = document.getElementById('spellHiddenInput');
+                if (hidden && !e.target.closest('.spell-controls') && !e.target.closest('.tab') &&
+                    !e.target.closest('.unit-btn') && !e.target.closest('.btn') &&
+                    !e.target.closest('.header-actions') && !e.target.closest('.nav-group') &&
+                    !e.target.closest('.modal-overlay')) {
+                    hidden.focus();
+                }
+            }
+        });
+
+        console.log('快捷键: ← → 切换单词 | 0-9 切换单元 | Enter 跳转下一题 | Ctrl+O 加载词库');
+    </script>
+
+</body>
+</html>
