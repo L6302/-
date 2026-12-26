@@ -90,7 +90,59 @@
             color: var(--text-dim);
         }
         .file-status.loaded { color: var(--green); }
-
+        /* ===== 收纳菜单 ===== */
+        .menu-wrap { position: relative; display: inline-block; }
+        .menu-panel {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            min-width: 220px;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            box-shadow: 0 8px 28px rgba(0,0,0,0.12);
+            padding: 6px;
+            z-index: 1001;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-6px);
+            transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+        }
+        .menu-panel.show {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+        .menu-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 9px 12px;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: left;
+            font-family: inherit;
+            color: var(--text);
+            text-decoration: none;
+            transition: background 0.15s ease;
+            position: relative;
+        }
+        .menu-item:hover { background: #f7f6f3; }
+        .menu-item .mi-icon { font-size: 17px; flex-shrink: 0; }
+        .menu-item .mi-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+        .menu-item .mi-text strong { font-size: 13px; font-weight: 600; }
+        .menu-item .mi-text small { font-size: 11px; color: var(--text-dim); }
+        .menu-divider { height: 1px; background: var(--border); margin: 6px 4px; }
+        .file-input-wrap.menu-item { position: relative; }
+        .file-input-wrap.menu-item input[type="file"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
         /* ===== 通用按钮 ===== */
         .btn {
             padding: 5px 14px;
@@ -539,18 +591,45 @@
     <div class="app" id="app">
 
         <!-- Header -->
+        <!-- Header -->
         <div class="header">
             <div class="logo">
                 <span>📚</span> 智能背单词
             </div>
             <div class="header-actions">
-                <!-- 新增：JSON 模板说明按钮 -->
-                <button class="btn btn-sm" id="jsonTemplateBtn" title="查看 JSON 模板格式">📋 模板格式</button>
-                <div class="file-input-wrap">
-                    <button class="btn btn-primary btn-sm">📂 加载词库</button>
-                    <input type="file" accept=".json" id="fileInput">
-                </div>
                 <span class="file-status" id="fileStatus">未加载</span>
+
+                <!-- 收纳菜单 -->
+                <div class="menu-wrap" id="menuWrap">
+                    <button class="btn btn-sm" id="menuToggleBtn" aria-haspopup="true" aria-expanded="false">
+                        ⚙️ 更多 ▾
+                    </button>
+                    <div class="menu-panel" id="menuPanel" role="menu">
+                        <a class="menu-item" href="./duel.html" target="_blank" rel="noopener">
+                            <span class="mi-icon">⚔️</span>
+                            <span class="mi-text">
+                                <strong>联机对决</strong>
+                                <small>和好友实时 PK 拼写</small>
+                            </span>
+                        </a>
+                        <button class="menu-item" id="jsonTemplateBtn" type="button">
+                            <span class="mi-icon">📋</span>
+                            <span class="mi-text">
+                                <strong>模板格式</strong>
+                                <small>查看 JSON 词库示例</small>
+                            </span>
+                        </button>
+                        <div class="menu-divider"></div>
+                        <div class="file-input-wrap menu-item" id="menuLoadWrap">
+                            <span class="mi-icon">📂</span>
+                            <span class="mi-text">
+                                <strong>加载词库</strong>
+                                <small>选择 .json 文件导入</small>
+                            </span>
+                            <input type="file" accept=".json" id="fileInput">
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -1370,7 +1449,48 @@
                 }
             }
         });
+                // ============================================================
+        //  收纳菜单控制
+        // ============================================================
+        const menuWrap = document.getElementById('menuWrap');
+        const menuToggleBtn = document.getElementById('menuToggleBtn');
+        const menuPanel = document.getElementById('menuPanel');
 
+        function openMenu() {
+            menuPanel.classList.add('show');
+            menuToggleBtn.setAttribute('aria-expanded', 'true');
+        }
+        function closeMenu() {
+            menuPanel.classList.remove('show');
+            menuToggleBtn.setAttribute('aria-expanded', 'false');
+        }
+        function toggleMenu(e) {
+            e.stopPropagation();
+            if (menuPanel.classList.contains('show')) closeMenu();
+            else openMenu();
+        }
+        menuToggleBtn.addEventListener('click', toggleMenu);
+
+        // 点击菜单外部关闭
+        document.addEventListener('click', (e) => {
+            if (!menuWrap.contains(e.target)) closeMenu();
+        });
+
+        // ESC 关闭
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeMenu();
+        });
+
+        // 点击「模板格式」或「加载词库」后自动收起
+        jsonTemplateBtn.addEventListener('click', () => {
+            closeMenu();
+        });
+        document.getElementById('menuLoadWrap').addEventListener('click', () => {
+            // 不立即收起，等文件选择完再收；这里监听 change 即可
+        });
+        fileInput.addEventListener('change', () => {
+            closeMenu();
+        });
         console.log('快捷键: ← → 切换单词 | 0-9 切换单元 | Enter 跳转下一题 | Ctrl+O 加载词库');
     </script>
 
