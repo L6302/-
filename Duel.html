@@ -1,0 +1,2014 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⚔️ VocabFlow 拼写对决（联机版）</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --primary:#4a6fa5; --primary-light:#6b8fc7;
+  --bg:#f5f4f0; --card-bg:#ffffff;
+  --text:#2c2c2c; --text-dim:#8c8c8c;
+  --green:#4a9e6b; --red:#c75c5c; --warn:#e0a030;
+  --border:#e0ded8; --radius:12px;
+  --transition:.2s ease;
+}
+html,body{height:100%;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text)}
+body{display:flex;align-items:center;justify-content:center;padding:24px}
+
+.app{
+  width:100%;max-width:920px;height:100%;max-height:840px;
+  background:var(--card-bg);border-radius:var(--radius);
+  box-shadow:0 4px 24px rgba(0,0,0,.06);
+  display:flex;flex-direction:column;overflow:hidden;position:relative;
+}
+
+.header{
+  padding:14px 22px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
+}
+.logo{font-size:17px;font-weight:600;letter-spacing:1px;display:flex;align-items:center;gap:6px}
+.logo span{font-size:19px}
+.header-actions{display:flex;gap:8px;align-items:center}
+
+.btn{
+  padding:5px 14px;border:1px solid var(--border);border-radius:6px;
+  font-size:13px;font-family:inherit;cursor:pointer;transition:var(--transition);
+  background:#fff;color:var(--text);display:inline-flex;align-items:center;gap:4px;white-space:nowrap;
+}
+.btn:hover{background:#f7f6f3;border-color:#c0beb8}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+.btn-primary:hover{background:#3d5f8f}
+.btn-success{background:var(--green);color:#fff;border-color:var(--green)}
+.btn-success:hover{background:#3d8a5a}
+.btn-danger{background:var(--red);color:#fff;border-color:var(--red)}
+.btn-danger:hover{background:#b04a4a}
+.btn-warn{background:var(--warn);color:#fff;border-color:var(--warn)}
+.btn-warn:hover{background:#c88a20}
+.btn-lg{padding:10px 26px;font-size:15px;border-radius:8px}
+.btn-sm{padding:4px 11px;font-size:12px}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+
+.view{flex:1;display:none;flex-direction:column;overflow:hidden}
+.view.active{display:flex}
+
+/* ===== 大厅 ===== */
+.lobby{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:16px;padding:26px;text-align:center;overflow-y:auto;
+}
+.lobby h1{font-size:26px;font-weight:700;letter-spacing:1px}
+.lobby .sub{font-size:14px;color:var(--text-dim);max-width:460px;line-height:1.6}
+
+.mode-select{display:flex;gap:8px;background:#f0eee9;padding:4px;border-radius:10px}
+.mode-option{
+  padding:8px 18px;border-radius:7px;font-size:13px;font-weight:600;
+  cursor:pointer;transition:var(--transition);color:var(--text-dim);
+  border:none;background:transparent;font-family:inherit;display:flex;align-items:center;gap:5px;
+}
+.mode-option:hover{color:var(--text)}
+.mode-option.active{background:#fff;color:var(--primary);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+
+.time-setting{
+  display:flex;align-items:center;gap:10px;background:#faf9f6;
+  border:1px solid var(--border);border-radius:10px;padding:10px 16px;flex-wrap:wrap;justify-content:center;
+}
+.time-setting .label{font-size:13px;color:var(--text-dim);font-weight:500}
+.time-chips{display:flex;gap:6px;flex-wrap:wrap}
+.time-chip{
+  padding:5px 12px;border-radius:30px;border:1px solid var(--border);
+  background:#fff;color:var(--text-dim);font-size:12px;font-weight:500;
+  cursor:pointer;transition:var(--transition);font-family:inherit;
+}
+.time-chip:hover{border-color:#c0beb8;color:var(--text)}
+.time-chip.active{background:var(--primary);border-color:var(--primary);color:#fff}
+.time-custom{
+  width:62px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;
+  font-size:12px;font-family:inherit;text-align:center;background:#fff;color:var(--text);
+}
+.time-custom:focus{outline:none;border-color:var(--primary)}
+.time-setting .unit{font-size:12px;color:var(--text-dim)}
+
+.lobby-panel{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+.lobby-card{
+  width:250px;background:#faf9f6;border:1px solid var(--border);
+  border-radius:10px;padding:20px;display:flex;flex-direction:column;gap:12px;
+  align-items:center;transition:var(--transition);
+}
+.lobby-card:hover{border-color:#c8c6c0;box-shadow:0 2px 12px rgba(0,0,0,.05)}
+.lobby-card .icon{font-size:34px}
+.lobby-card h3{font-size:15px;font-weight:600}
+.lobby-card p{font-size:12px;color:var(--text-dim);line-height:1.5}
+.lobby-card .btn{width:100%;justify-content:center}
+
+.room-code-input{
+  width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;
+  font-size:15px;font-family:monospace;text-align:center;letter-spacing:2px;
+  text-transform:uppercase;background:#fff;color:var(--text);
+}
+.room-code-input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 2px rgba(74,111,165,.15)}
+
+/* ===== 等待房间 ===== */
+.waiting{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:16px;padding:30px;text-align:center;
+}
+.room-code-big{
+  font-size:40px;font-weight:700;font-family:monospace;letter-spacing:8px;
+  color:var(--primary);padding:16px 30px;background:#f7f6f3;border-radius:12px;
+  border:2px dashed var(--border);
+}
+.waiting .players-list{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.player-chip{
+  display:flex;align-items:center;gap:8px;padding:8px 16px;
+  background:#f7f6f3;border-radius:30px;font-size:13px;font-weight:500;
+  border:1px solid var(--border);animation:popIn .3s ease;
+}
+.player-chip .dot{width:8px;height:8px;border-radius:50%;background:var(--green)}
+.player-chip.self{border-color:var(--primary);background:#edf2fa}
+.player-chip .tag{font-size:11px;color:var(--text-dim)}
+@keyframes popIn{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+
+.spinner{
+  width:26px;height:26px;border:3px solid var(--border);
+  border-top-color:var(--primary);border-radius:50%;
+  animation:spin .8s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ===== 对决主界面 ===== */
+.duel{flex:1;display:flex;flex-direction:column;overflow:hidden}
+
+.duel-top{display:flex;align-items:stretch;border-bottom:1px solid var(--border);flex-shrink:0;position:relative}
+.duel-player{flex:1;padding:12px 16px;display:flex;align-items:center;gap:10px;transition:background .3s ease}
+.duel-player.me{justify-content:flex-start}
+.duel-player.opp{justify-content:flex-end;flex-direction:row-reverse}
+.duel-player .avatar{
+  width:34px;height:34px;border-radius:50%;background:#edf2fa;
+  display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;
+  border:2px solid transparent;transition:var(--transition);
+}
+.duel-player.me .avatar{border-color:var(--primary)}
+.duel-player.opp .avatar{border-color:var(--red)}
+.duel-player .info{display:flex;flex-direction:column;gap:2px;min-width:0}
+.duel-player.opp .info{align-items:flex-end}
+.duel-player .name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.duel-player .score{font-size:20px;font-weight:700;color:var(--primary);transition:color .3s;line-height:1}
+.duel-player.opp .score{color:var(--red)}
+.duel-player .score.bump{animation:bump .4s ease}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.45)}100%{transform:scale(1)}}
+.duel-player .bar{height:3px;border-radius:2px;background:var(--primary);width:0%;transition:width .4s ease;margin-top:2px}
+.duel-player.opp .bar{background:var(--red);margin-left:auto}
+
+.duel-center{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:0 14px;gap:4px;flex-shrink:0;min-width:80px;
+}
+.duel-center .vs{font-size:15px;font-weight:700;color:var(--text-dim);letter-spacing:1px}
+.duel-center .timer{font-size:20px;font-weight:700;font-family:monospace;color:var(--text);transition:color .3s}
+.duel-center .timer.warn{color:var(--red);animation:pulse .6s ease infinite}
+.duel-center .timer-info{font-size:10px;color:var(--text-dim);letter-spacing:.5px}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+
+/* ===== 拼写对决区 ===== */
+.spell-duel{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:12px;padding:18px;overflow-y:auto;position:relative;
+}
+.question-meta{font-size:12px;color:var(--text-dim);letter-spacing:1px}
+.spell-hint{
+  display:flex;align-items:center;gap:8px;font-size:20px;text-align:center;
+  color:var(--text);font-weight:600;max-width:560px;line-height:1.4;
+}
+.spell-hint .pos{color:var(--primary);font-weight:500;font-size:17px}
+
+.letter-row{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;padding:4px 0;min-height:64px;align-items:center}
+.letter-box{
+  position:relative;width:46px;height:54px;display:flex;align-items:center;justify-content:center;
+  font-size:28px;font-weight:600;background:#f7f6f3;border-radius:8px;
+  border:1.5px solid var(--border);transition:border-color .15s ease,box-shadow .15s ease;
+  color:var(--text);text-transform:lowercase;overflow:hidden;
+}
+.letter-box.filled{border-color:#c0beb8}
+.letter-box .char{position:relative;z-index:2;transition:color .15s}
+.letter-box .fill{
+  position:absolute;inset:0;z-index:1;background:var(--green);
+  transform:scaleX(0);transform-origin:left center;
+  transition:transform .35s cubic-bezier(.25,.1,.25,1);border-radius:6px;
+}
+.letter-box.correct .fill{transform:scaleX(1);background:var(--green)}
+.letter-box.wrong .fill{transform:scaleX(1);background:var(--red)}
+.letter-box.correct .char,.letter-box.wrong .char{color:#fff}
+.letter-box.empty .char{color:#b0aea8}
+.letter-box.active{border-color:var(--primary);box-shadow:0 0 0 2px rgba(74,111,165,.2)}
+
+.opp-spell{
+  display:flex;align-items:center;gap:8px;padding:6px 16px;
+  background:#faf9f6;border-radius:30px;border:1px solid var(--border);
+  font-size:12px;color:var(--text-dim);transition:var(--transition);
+}
+.opp-spell .dot{width:7px;height:7px;border-radius:50%;background:var(--text-dim)}
+.opp-spell.thinking .dot{background:var(--warn);animation:blink .8s infinite}
+.opp-spell.answered .dot{background:var(--green)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+.spell-input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+
+.spell-controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+.spell-controls .mode-label{font-size:12px;color:var(--text-dim);display:flex;align-items:center;gap:8px}
+.spell-controls .mode-label label{cursor:pointer;display:flex;align-items:center;gap:4px}
+.spell-controls .mode-label input[type="radio"]{accent-color:var(--primary);width:14px;height:14px;cursor:pointer}
+
+.spell-result{font-size:14px;font-weight:500;min-height:24px;transition:var(--transition);text-align:center}
+.spell-result.success{color:var(--green)}
+.spell-result.fail{color:var(--red)}
+
+.round-banner{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  pointer-events:none;z-index:10;
+}
+.round-banner .text{
+  font-size:38px;font-weight:800;letter-spacing:2px;
+  opacity:0;transform:scale(.6);transition:opacity .25s ease,transform .25s ease;
+  text-shadow:0 2px 12px rgba(0,0,0,.1);
+}
+.round-banner.show .text{opacity:1;transform:scale(1)}
+.round-banner .text.win{color:var(--green)}
+.round-banner .text.lose{color:var(--red)}
+.round-banner .text.draw{color:var(--text-dim)}
+.round-banner .text.forfeit{color:var(--warn)}
+
+/* ===== 选择题模式区 ===== */
+.choice-duel{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:14px;padding:20px;overflow-y:auto;position:relative;
+}
+.question-meaning{font-size:24px;font-weight:600;text-align:center;line-height:1.4;max-width:520px}
+.question-meaning .pos{color:var(--primary);margin-right:8px}
+.question-hint{font-size:13px;color:var(--text-dim)}
+.options{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:520px;margin-top:6px}
+.option-btn{
+  padding:14px 16px;border:1.5px solid var(--border);border-radius:10px;
+  background:#fff;font-size:16px;font-weight:500;font-family:inherit;
+  cursor:pointer;transition:var(--transition);color:var(--text);
+  display:flex;align-items:center;justify-content:center;text-align:center;
+  min-height:56px;position:relative;overflow:hidden;
+}
+.option-btn:hover:not(:disabled){border-color:var(--primary);background:#f7f9fc}
+.option-btn:active:not(:disabled){transform:scale(.97)}
+.option-btn:disabled{cursor:not-allowed}
+.option-btn.correct{border-color:var(--green);background:var(--green);color:#fff;animation:correctPop .35s ease}
+.option-btn.wrong{border-color:var(--red);background:var(--red);color:#fff;animation:wrongShake .35s ease}
+.option-btn.reveal-correct{border-color:var(--green);background:#e8f5ee;color:var(--green)}
+@keyframes correctPop{0%{transform:scale(1)}45%{transform:scale(1.06)}100%{transform:scale(1)}}
+@keyframes wrongShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+.opp-status{
+  display:inline-flex;align-items:center;gap:6px;padding:4px 12px;
+  background:#f7f6f3;border-radius:30px;font-size:12px;color:var(--text-dim);
+  transition:var(--transition);
+}
+.opp-status .dot{width:7px;height:7px;border-radius:50%;background:var(--text-dim)}
+.opp-status.thinking .dot{background:var(--warn);animation:blink .8s infinite}
+.opp-status.answered .dot{background:var(--green)}
+
+.duel-footer{
+  padding:10px 22px;border-top:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:12px;color:var(--text-dim);flex-shrink:0;gap:10px;flex-wrap:wrap;
+}
+.round-dots{display:flex;gap:5px}
+.round-dot{width:8px;height:8px;border-radius:50%;background:var(--border);transition:var(--transition)}
+.round-dot.done-win{background:var(--green)}
+.round-dot.done-lose{background:var(--red)}
+.round-dot.done-draw{background:#c0beb8}
+.round-dot.done-forfeit{background:var(--warn)}
+.round-dot.current{background:var(--primary);transform:scale(1.3)}
+.footer-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+
+.round-actions{
+  display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;
+  margin-top:2px;
+}
+.round-actions .btn{font-size:12px;padding:5px 14px}
+
+/* ===== 弹窗 ===== */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.3);backdrop-filter:blur(2px);
+  display:flex;align-items:center;justify-content:center;z-index:1000;
+  opacity:0;visibility:hidden;transition:opacity .2s ease,visibility .2s ease;
+}
+.modal-overlay.show{opacity:1;visibility:visible}
+.modal-box{
+  background:var(--card-bg);border-radius:var(--radius);
+  box-shadow:0 12px 40px rgba(0,0,0,.2);max-width:380px;width:90%;
+  overflow:hidden;animation:modalFadeIn .2s ease;
+}
+@keyframes modalFadeIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+.modal-header{
+  padding:16px 20px;border-bottom:1px solid var(--border);
+  display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:16px;
+}
+.modal-header .close-btn{
+  background:none;border:none;font-size:22px;line-height:1;cursor:pointer;
+  color:var(--text-dim);padding:0 4px;transition:var(--transition);
+}
+.modal-header .close-btn:hover{color:var(--text)}
+.modal-body{padding:20px;font-size:14px;line-height:1.7;color:var(--text)}
+.modal-footer{
+  padding:12px 20px;border-top:1px solid var(--border);
+  display:flex;justify-content:flex-end;gap:10px;
+}
+
+/* ===== 结果页 ===== */
+.result{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:18px;padding:30px;text-align:center;
+}
+.result .trophy{font-size:64px;animation:trophyIn .6s cubic-bezier(.34,1.56,.64,1)}
+@keyframes trophyIn{0%{opacity:0;transform:scale(.3) rotate(-20deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
+.result h2{font-size:24px;font-weight:700}
+.result h2.win{color:var(--green)}
+.result h2.lose{color:var(--red)}
+.result h2.draw{color:var(--text-dim)}
+.result h2.forfeit{color:var(--red)}
+.result .final-score{font-size:40px;font-weight:800;letter-spacing:2px;font-family:monospace}
+.result .final-score .me{color:var(--primary)}
+.result .final-score .opp{color:var(--red)}
+.result .final-score .sep{color:var(--text-dim);margin:0 8px;font-size:28px}
+.result-stats{display:flex;gap:28px;margin-top:4px}
+.stat{display:flex;flex-direction:column;gap:4px}
+.stat .val{font-size:22px;font-weight:700;color:var(--text)}
+.stat .lbl{font-size:12px;color:var(--text-dim)}
+.result-actions{display:flex;gap:12px;margin-top:10px;flex-wrap:wrap;justify-content:center}
+
+.toast{
+  position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:#2c2c2c;color:#fff;padding:10px 22px;border-radius:8px;font-size:13px;
+  box-shadow:0 4px 20px rgba(0,0,0,.15);transition:transform .3s ease,opacity .3s ease;
+  opacity:0;pointer-events:none;z-index:999;white-space:nowrap;
+}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+.toast.success{border-left:3px solid var(--green)}
+.toast.error{border-left:3px solid var(--red)}
+.toast.warn{border-left:3px solid var(--warn)}
+
+/* ===== 日志面板 ===== */
+.log-panel{
+  position:fixed;right:16px;bottom:16px;width:420px;max-width:92vw;height:320px;
+  background:#1e1e1e;color:#d4d4d4;border-radius:10px;
+  box-shadow:0 8px 32px rgba(0,0,0,.4);z-index:2000;
+  display:flex;flex-direction:column;overflow:hidden;
+  font-family:'JetBrains Mono','Fira Code',monospace;font-size:11.5px;
+  transform:translateY(120%);transition:transform .25s ease;
+}
+.log-panel.show{transform:translateY(0)}
+.log-panel-header{
+  padding:8px 12px;background:#2d2d2d;display:flex;align-items:center;justify-content:space-between;
+  font-size:12px;font-weight:600;color:#fff;flex-shrink:0;
+}
+.log-panel-header .actions{display:flex;gap:6px}
+.log-panel-header button{
+  background:#3c3c3c;border:none;color:#d4d4d4;padding:3px 8px;border-radius:4px;
+  font-size:11px;cursor:pointer;font-family:inherit;transition:var(--transition);
+}
+.log-panel-header button:hover{background:#4a4a4a}
+.log-panel-body{
+  flex:1;overflow-y:auto;padding:8px 10px;line-height:1.6;
+}
+.log-line{padding:1px 0;word-break:break-word;border-bottom:1px solid rgba(255,255,255,.04)}
+.log-line .ts{color:#6a9955;margin-right:6px}
+.log-line .mod{color:#569cd6;margin-right:6px}
+.log-line.info{color:#d4d4d4}
+.log-line.success{color:#6a9955}
+.log-line.warn{color:#dcdcaa}
+.log-line.error{color:#f48771}
+.log-line.debug{color:#808080}
+
+@media(max-width:640px){
+  body{padding:12px}
+  .app{max-height:98vh}
+  .duel-player{padding:10px 10px}
+  .duel-player .avatar{width:28px;height:28px;font-size:14px}
+  .duel-player .score{font-size:17px}
+  .duel-center{min-width:64px;padding:0 6px}
+  .duel-center .timer{font-size:17px}
+  .spell-hint{font-size:17px}
+  .letter-box{width:38px;height:46px;font-size:22px;border-radius:6px}
+  .letter-row{gap:5px;min-height:54px}
+  .question-meaning{font-size:19px}
+  .options{grid-template-columns:1fr;gap:8px}
+  .option-btn{min-height:48px;font-size:15px;padding:10px 14px}
+  .room-code-big{font-size:28px;letter-spacing:5px;padding:12px 20px}
+  .lobby-card{width:100%;max-width:280px}
+  .round-banner .text{font-size:28px}
+  .final-score{font-size:32px}
+  .result-stats{gap:18px}
+  .mode-option{padding:7px 13px;font-size:12px}
+  .time-setting{padding:8px 12px;gap:6px}
+  .time-chip{padding:4px 10px;font-size:11px}
+  .duel-footer{padding:8px 14px}
+  .log-panel{width:94vw;height:260px}
+}
+@media(max-width:420px){
+  .letter-box{width:30px;height:38px;font-size:18px;border-radius:4px}
+  .letter-row{gap:4px;min-height:46px}
+  .footer-right{gap:6px}
+  .round-actions{gap:6px}
+  .round-actions .btn{font-size:11px;padding:4px 10px}
+}
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<!-- ===== 日志面板 ===== -->
+<div class="log-panel" id="logPanel">
+  <div class="log-panel-header">
+    <span>📋 运行日志</span>
+    <div class="actions">
+      <button id="logCopyBtn">复制</button>
+      <button id="logClearBtn">清空</button>
+      <button id="logCloseBtn">收起</button>
+    </div>
+  </div>
+  <div class="log-panel-body" id="logPanelBody"></div>
+</div>
+
+<div class="app" id="app">
+
+  <div class="header">
+    <div class="logo"><span>⚔️</span> 单词对决</div>
+    <div class="header-actions">
+      <button class="btn btn-sm" id="logToggleBtn" title="Ctrl+Shift+L">📋 日志</button>
+      <button class="btn btn-sm" id="backLobbyBtn" style="display:none">← 返回大厅</button>
+      <span id="peerStatus" style="font-size:12px;color:var(--text-dim)">离线</span>
+    </div>
+  </div>
+
+  <!-- ===== 大厅 ===== -->
+  <div class="view active" id="viewLobby">
+    <div class="lobby">
+      <h1>⚔️ 联机单词对决</h1>
+      <p class="sub">和好友实时 PK。主模式为拼写对决，也支持选择题对决。</p>
+
+      <div class="mode-select" id="modeSelect">
+        <button class="mode-option active" data-mode="spell">✍️ 拼写对决</button>
+        <button class="mode-option" data-mode="choice">📝 选择题对决</button>
+      </div>
+
+      <div class="time-setting">
+        <span class="label">⏱ 每轮限时</span>
+        <div class="time-chips" id="timeChips">
+          <button class="time-chip" data-sec="10">10s</button>
+          <button class="time-chip active" data-sec="15">15s</button>
+          <button class="time-chip" data-sec="20">20s</button>
+          <button class="time-chip" data-sec="30">30s</button>
+        </div>
+        <input class="time-custom" id="timeCustom" type="number" min="5" max="120" placeholder="自定义">
+        <span class="unit">秒</span>
+      </div>
+
+      <div class="lobby-panel">
+        <div class="lobby-card">
+          <div class="icon">🏠</div>
+          <h3>创建房间</h3>
+          <p>生成房间码，等好友加入后开始</p>
+          <button class="btn btn-primary" id="createRoomBtn">创建对决</button>
+        </div>
+        <div class="lobby-card">
+          <div class="icon">🚪</div>
+          <h3>加入房间</h3>
+          <p>输入好友分享的房间码</p>
+          <input class="room-code-input" id="joinCodeInput" maxlength="6" placeholder="ABC123" autocomplete="off">
+          <button class="btn btn-success" id="joinRoomBtn">加入对决</button>
+        </div>
+      </div>
+      <p style="font-size:12px;color:var(--text-dim);margin-top:4px">
+        💡 房主创建房间后把房间码发给好友；好友输入房间码加入即可。按 <strong>Ctrl+Shift+L</strong> 打开日志面板
+      </p>
+    </div>
+  </div>
+
+  <!-- ===== 等待房间 ===== -->
+  <div class="view" id="viewWaiting">
+    <div class="waiting">
+      <div class="question-meta">房间码（分享给好友）</div>
+      <div class="room-code-big" id="roomCodeBig">------</div>
+      <div class="spinner"></div>
+      <div style="font-size:14px;color:var(--text-dim)" id="waitingText">等待对手加入...</div>
+      <div class="players-list" id="playersList"></div>
+      <div style="display:flex;gap:10px;margin-top:8px;flex-wrap:wrap;justify-content:center">
+        <button class="btn" id="cancelRoomBtn">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 对决主界面 ===== -->
+  <div class="view" id="viewDuel">
+    <div class="duel">
+      <div class="duel-top">
+        <div class="duel-player me">
+          <div class="avatar">🙂</div>
+          <div class="info">
+            <div class="name" id="myName">我</div>
+            <div class="score" id="myScore">0</div>
+            <div class="bar" id="myBar" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="duel-center">
+          <div class="vs">VS</div>
+          <div class="timer" id="timer">15</div>
+          <div class="timer-info" id="timerInfo">每轮 15s</div>
+        </div>
+        <div class="duel-player opp">
+          <div class="avatar">🤖</div>
+          <div class="info">
+            <div class="name" id="oppName">对手</div>
+            <div class="score" id="oppScore">0</div>
+            <div class="bar" id="oppBar" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 拼写对决区 -->
+      <div class="spell-duel" id="spellDuel">
+        <div class="question-meta" id="spellMeta">第 1 / 5 题</div>
+        <div class="spell-hint" id="spellHint"></div>
+        <div class="letter-row" id="letterRow"></div>
+        <div class="spell-result" id="spellResult"></div>
+        <div class="spell-controls">
+          <div class="mode-label">
+            <label><input type="radio" name="spellMode" value="realtime" checked> 实时检查</label>
+            <label><input type="radio" name="spellMode" value="overall"> 拼完一起检查</label>
+          </div>
+          <button class="btn btn-success btn-sm" id="checkOverallBtn" style="display:none">✅ 检查</button>
+          <button class="btn btn-sm" id="clearSpellBtn">↺ 清空</button>
+        </div>
+
+        <div class="opp-spell thinking" id="oppSpell">
+          <span class="dot"></span><span id="oppSpellLabel">对手思考中...</span>
+        </div>
+
+        <input type="text" class="spell-input" id="spellHiddenInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      </div>
+
+      <!-- 选择题对决区 -->
+      <div class="choice-duel" id="choiceDuel" style="display:none">
+        <div class="question-meta" id="choiceMeta">第 1 / 5 题</div>
+        <div class="question-meaning" id="questionMeaning"></div>
+        <div class="question-hint">选出正确的英文单词</div>
+        <div class="options" id="options"></div>
+        <div class="opp-status" id="oppStatus">
+          <span class="dot"></span><span id="oppStatusText">对手思考中...</span>
+        </div>
+      </div>
+
+      <!-- 本轮操作 -->
+      <div class="round-actions">
+        <button class="btn btn-warn btn-sm" id="forfeitRoundBtn">🏳️ 放弃本轮</button>
+      </div>
+
+      <div class="round-banner" id="roundBanner">
+        <div class="text" id="roundBannerText"></div>
+      </div>
+
+      <div class="duel-footer">
+        <div class="round-dots" id="roundDots"></div>
+        <div class="footer-right">
+          <div id="duelFooterText">拼写正确且更快者得胜</div>
+          <button class="btn btn-danger btn-sm" id="forfeitBtn">🏳️ 放弃本局</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 结果页 ===== -->
+  <div class="view" id="viewResult">
+    <div class="result">
+      <div class="trophy" id="resultTrophy">🏆</div>
+      <h2 id="resultTitle" class="win">你赢了！</h2>
+      <div class="final-score">
+        <span class="me" id="finalMe">0</span>
+        <span class="sep">:</span>
+        <span class="opp" id="finalOpp">0</span>
+      </div>
+      <div class="result-stats">
+        <div class="stat"><div class="val" id="statCorrect">0</div><div class="lbl">答对</div></div>
+        <div class="stat"><div class="val" id="statAvg">0s</div><div class="lbl">平均用时</div></div>
+        <div class="stat"><div class="val" id="statOppCorrect">0</div><div class="lbl">对手答对</div></div>
+      </div>
+      <div class="result-actions">
+        <button class="btn btn-primary btn-lg" id="rematchBtn">🔄 再来一局</button>
+        <button class="btn btn-lg" id="backLobbyFromResultBtn">返回大厅</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ===== 放弃本局确认弹窗 ===== -->
+<div class="modal-overlay" id="forfeitModalOverlay">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span>🏳️ 确认放弃本局？</span>
+      <button class="close-btn" id="forfeitModalCloseBtn">✕</button>
+    </div>
+    <div class="modal-body">
+      放弃本局将直接判定整局失败，当前比分和统计会保留在结果页。确定要放弃吗？
+    </div>
+    <div class="modal-footer">
+      <button class="btn" id="forfeitCancelBtn">继续对决</button>
+      <button class="btn btn-danger" id="forfeitConfirmBtn">确认放弃</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 放弃本轮确认弹窗 ===== -->
+<div class="modal-overlay" id="forfeitRoundModalOverlay">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span>🏳️ 确认放弃本轮？</span>
+      <button class="close-btn" id="forfeitRoundModalCloseBtn">✕</button>
+    </div>
+    <div class="modal-body">
+      放弃本轮后，本题你将被判错，对手照常结算（可能加分），然后进入下一轮。整局会继续进行。
+    </div>
+    <div class="modal-footer">
+      <button class="btn" id="forfeitRoundCancelBtn">继续作答</button>
+      <button class="btn btn-warn" id="forfeitRoundConfirmBtn">确认放弃本轮</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  LOGGER
+// ============================================================
+const LOG_MAX = 500;
+const logBuffer = [];
+const logPanelBody = document.getElementById('logPanelBody');
+const logPanel = document.getElementById('logPanel');
+
+function fmtTs() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3,'0')}`;
+}
+function LOG(level, module, ...args) {
+  const ts = fmtTs();
+  const msg = args.map(a => {
+    if (a instanceof Error) return a.stack || a.message;
+    if (typeof a === 'object') { try { return JSON.stringify(a); } catch { return String(a); } }
+    return String(a);
+  }).join(' ');
+  const entry = { ts, level, module, msg };
+  logBuffer.push(entry);
+  if (logBuffer.length > LOG_MAX) logBuffer.shift();
+
+  const prefix = `[${module}]`;
+  if (level === 'error') console.error(ts, prefix, ...args);
+  else if (level === 'warn') console.warn(ts, prefix, ...args);
+  else if (level === 'debug') console.debug(ts, prefix, ...args);
+  else console.log(ts, prefix, ...args);
+
+  if (logPanelBody) {
+    const line = document.createElement('div');
+    line.className = 'log-line ' + level;
+    line.innerHTML = `<span class="ts">${ts}</span><span class="mod">[${module}]</span>${escapeHtml(msg)}`;
+    logPanelBody.appendChild(line);
+    logPanelBody.scrollTop = logPanelBody.scrollHeight;
+    while (logPanelBody.children.length > LOG_MAX) logPanelBody.removeChild(logPanelBody.firstChild);
+  }
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+window.__VOCABFLOW_LOG__ = {
+  get entries() { return logBuffer.slice(); },
+  clear() { logBuffer.length = 0; if (logPanelBody) logPanelBody.innerHTML = ''; },
+  export() { return logBuffer.map(e => `${e.ts} [${e.level}] [${e.module}] ${e.msg}`).join('\n'); },
+  dump() { console.log(this.export()); }
+};
+
+window.addEventListener('error', (e) => {
+  LOG('error', 'GLOBAL', '未捕获错误:', e.message, '@', e.filename + ':' + e.lineno);
+});
+window.addEventListener('unhandledrejection', (e) => {
+  LOG('error', 'GLOBAL', '未处理 Promise 拒绝:', e.reason);
+});
+
+document.getElementById('logToggleBtn').addEventListener('click', () => logPanel.classList.toggle('show'));
+document.getElementById('logCloseBtn').addEventListener('click', () => logPanel.classList.remove('show'));
+document.getElementById('logClearBtn').addEventListener('click', () => {
+  window.__VOCABFLOW_LOG__.clear();
+  LOG('info', 'LOG', '日志已清空');
+});
+document.getElementById('logCopyBtn').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(window.__VOCABFLOW_LOG__.export());
+    LOG('success', 'LOG', '日志已复制到剪贴板');
+  } catch (e) {
+    LOG('error', 'LOG', '复制失败:', e.message);
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.shiftKey && (e.key === 'L' || e.key === 'l')) {
+    e.preventDefault();
+    logPanel.classList.toggle('show');
+    LOG('debug', 'LOG', '切换日志面板');
+  }
+});
+
+LOG('info', 'INIT', '日志系统就绪，最大缓冲', LOG_MAX, '条');
+
+// ============================================================
+//  配置
+// ============================================================
+const ROUND_COUNT = 5;
+const DEFAULT_ROUND_TIME = 15;
+const MIN_ROUND_TIME = 5;
+const MAX_ROUND_TIME = 120;
+
+const WORD_BANK = [
+  { word:'example', phonetic:'/ɪɡˈzɑːmpl/', pos:'n.', meaning:'例子，范例' },
+  { word:'sample', phonetic:'/ˈsɑːmpl/', pos:'n.', meaning:'样本，样品' },
+  { word:'test', phonetic:'/test/', pos:'n./v.', meaning:'测试，测验' },
+  { word:'apple', phonetic:'/ˈæpl/', pos:'n.', meaning:'苹果' },
+  { word:'book', phonetic:'/bʊk/', pos:'n.', meaning:'书，书籍' },
+  { word:'study', phonetic:'/ˈstʌdi/', pos:'v./n.', meaning:'学习，研究' },
+  { word:'learn', phonetic:'/lɜːn/', pos:'v.', meaning:'学习，学会' },
+  { word:'write', phonetic:'/raɪt/', pos:'v.', meaning:'写，写作' },
+  { word:'read', phonetic:'/riːd/', pos:'v.', meaning:'阅读' },
+  { word:'practice', phonetic:'/ˈpræktɪs/', pos:'v./n.', meaning:'练习，实践' },
+  { word:'listen', phonetic:'/ˈlɪsn/', pos:'v.', meaning:'听，倾听' },
+  { word:'speak', phonetic:'/spiːk/', pos:'v.', meaning:'说，讲' },
+  { word:'travel', phonetic:'/ˈtrævl/', pos:'v./n.', meaning:'旅行' },
+  { word:'memory', phonetic:'/ˈmeməri/', pos:'n.', meaning:'记忆，回忆' },
+  { word:'review', phonetic:'/rɪˈvjuː/', pos:'v./n.', meaning:'复习，回顾' },
+];
+
+const state = {
+  mode: 'spell',
+  roundTime: DEFAULT_ROUND_TIME,
+  oppName: '对手',
+  myScore: 0,
+  oppScore: 0,
+  round: 0,
+  rounds: [],
+  questions: [],
+  locked: false,
+  roundResolved: false,
+  myCorrectCount: 0,
+  myTimes: [],
+  oppCorrectCount: 0,
+  timerId: null,
+  timeLeft: DEFAULT_ROUND_TIME,
+
+  spellInput: '',
+  spellChecked: false,
+  spellMode: 'realtime',
+  isOverallChecking: false,
+  autoNextTimer: null,
+  forfeited: false,
+  roundForfeited: false,
+  duelId: 0,
+
+  // 联机
+  role: null,          // 'host' | 'guest'
+  roomCode: null,
+  peer: null,
+  conn: null,
+  connected: false,
+  mySubmitted: false,
+  oppSubmitted: false,
+  oppCorrect: undefined,
+};
+
+const $ = id => document.getElementById(id);
+const views = {
+  lobby: $('viewLobby'),
+  waiting: $('viewWaiting'),
+  duel: $('viewDuel'),
+  result: $('viewResult'),
+};
+const toastEl = $('toast');
+
+// ============================================================
+//  Toast / 视图
+// ============================================================
+let toastTimer = null;
+function showToast(msg, type='') {
+  toastEl.textContent = msg;
+  toastEl.className = 'toast ' + type;
+  clearTimeout(toastTimer);
+  void toastEl.offsetWidth;
+  toastEl.classList.add('show');
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+  LOG('debug', 'TOAST', `toast(${type}):`, msg);
+}
+function showView(name) {
+  Object.values(views).forEach(v => v.classList.remove('active'));
+  views[name].classList.add('active');
+  $('backLobbyBtn').style.display = (name === 'lobby') ? 'none' : 'inline-flex';
+  LOG('info', 'VIEW', '切换到视图:', name);
+}
+function genRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+
+// ============================================================
+//  大厅：模式 & 限时
+// ============================================================
+$('modeSelect').addEventListener('click', e => {
+  const btn = e.target.closest('.mode-option');
+  if (!btn) return;
+  state.mode = btn.dataset.mode;
+  document.querySelectorAll('.mode-option').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  LOG('info', 'LOBBY', '切换对决模式:', state.mode);
+});
+
+$('timeChips').addEventListener('click', e => {
+  const chip = e.target.closest('.time-chip');
+  if (!chip) return;
+  setRoundTime(parseInt(chip.dataset.sec, 10));
+  $('timeCustom').value = '';
+});
+
+$('timeCustom').addEventListener('change', function() {
+  let v = parseInt(this.value, 10);
+  if (isNaN(v)) { this.value = ''; LOG('warn', 'LOBBY', '自定义时间无效输入'); return; }
+  v = Math.max(MIN_ROUND_TIME, Math.min(MAX_ROUND_TIME, v));
+  this.value = v;
+  setRoundTime(v);
+});
+
+function setRoundTime(sec) {
+  state.roundTime = sec;
+  document.querySelectorAll('.time-chip').forEach(c => {
+    c.classList.toggle('active', parseInt(c.dataset.sec, 10) === sec);
+  });
+  LOG('info', 'LOBBY', '每轮限时设为:', sec, 's');
+}
+
+// ============================================================
+//  PeerJS 联机
+// ============================================================
+function setPeerStatus(text, color) {
+  const el = $('peerStatus');
+  el.textContent = text;
+  el.style.color = color || 'var(--text-dim)';
+}
+
+function destroyPeer() {
+  if (state.conn) {
+    try { state.conn.close(); } catch {}
+    state.conn = null;
+  }
+  if (state.peer) {
+    try { state.peer.destroy(); } catch {}
+    state.peer = null;
+  }
+  state.connected = false;
+  state.role = null;
+  state.roomCode = null;
+  setPeerStatus('离线', 'var(--text-dim)');
+  LOG('info', 'NET', 'Peer 已销毁');
+}
+
+function createRoom() {
+  destroyPeer();
+  const code = genRoomCode();
+  state.roomCode = code;
+  state.role = 'host';
+  setPeerStatus('连接中...', 'var(--warn)');
+  LOG('info', 'NET', '创建房间，房间码:', code);
+
+  const peer = new Peer('vf-' + code, { debug: 1 });
+  state.peer = peer;
+
+  peer.on('open', (id) => {
+    LOG('success', 'NET', 'Peer 已打开:', id);
+    setPeerStatus('在线（等待对手）', 'var(--green)');
+    $('roomCodeBig').textContent = code;
+    renderPlayersList([{ name:'我', self:true }]);
+    $('waitingText').textContent = `等待对手加入...（${state.mode === 'spell' ? '拼写' : '选择题'} · 每轮 ${state.roundTime}s）`;
+    showView('waiting');
+  });
+
+  peer.on('connection', (conn) => {
+    if (state.conn) {
+      LOG('warn', 'NET', '已有连接，拒绝新连接');
+      try { conn.close(); } catch {}
+      return;
+    }
+    state.conn = conn;
+    state.connected = true;
+    LOG('success', 'NET', '对手已连接:', conn.peer);
+    bindConnection(conn);
+
+    conn.on('open', () => {
+      LOG('success', 'NET', '数据通道已打开');
+      renderPlayersList([{ name:'我', self:true }, { name:'好友', self:false }]);
+      $('waitingText').textContent = '对手已加入，即将开始...';
+      // 房主发送开局配置
+      sendToPeer({ type:'config', mode: state.mode, roundTime: state.roundTime });
+      setTimeout(() => hostStartDuel(), 800);
+    });
+  });
+
+  peer.on('error', (err) => {
+    LOG('error', 'NET', 'Peer 错误:', err.type, err.message);
+    showToast('❌ 联机错误: ' + err.type, 'error');
+    setPeerStatus('连接失败', 'var(--red)');
+    if (err.type === 'unavailable-id') {
+      showToast('房间码冲突，请重试', 'error');
+    }
+  });
+
+  peer.on('disconnected', () => {
+    LOG('warn', 'NET', 'Peer 与信令服务器断开');
+    setPeerStatus('信令断开', 'var(--warn)');
+  });
+}
+
+function joinRoom(code) {
+  destroyPeer();
+  state.role = 'guest';
+  state.roomCode = code;
+  setPeerStatus('连接中...', 'var(--warn)');
+  LOG('info', 'NET', '加入房间:', code);
+
+  const peer = new Peer({ debug: 1 });
+  state.peer = peer;
+
+  peer.on('open', (id) => {
+    LOG('success', 'NET', 'Peer 已打开:', id, '准备连接房主');
+    const conn = peer.connect('vf-' + code, { reliable: true });
+    state.conn = conn;
+    bindConnection(conn);
+
+    conn.on('open', () => {
+      state.connected = true;
+      LOG('success', 'NET', '已连接到房主');
+      setPeerStatus('已连接', 'var(--green)');
+      showToast('✅ 已加入房间，等待房主开始', 'success');
+      showView('waiting');
+      $('roomCodeBig').textContent = code;
+      renderPlayersList([{ name:'房主', self:false }, { name:'我', self:true }]);
+      $('waitingText').textContent = '已加入，等待房主开始...';
+    });
+
+    conn.on('error', (err) => {
+      LOG('error', 'NET', '连接错误:', err);
+    });
+  });
+
+  peer.on('error', (err) => {
+    LOG('error', 'NET', 'Peer 错误:', err.type, err.message);
+    showToast('❌ 无法加入房间: ' + err.type, 'error');
+    setPeerStatus('连接失败', 'var(--red)');
+  });
+}
+
+function bindConnection(conn) {
+  conn.on('data', (data) => {
+    LOG('debug', 'NET', '收到消息:', data);
+    handlePeerMessage(data);
+  });
+  conn.on('close', () => {
+    LOG('warn', 'NET', '连接已关闭');
+    state.connected = false;
+    setPeerStatus('对手已断开', 'var(--red)');
+    showToast('⚠️ 对手已断开连接', 'error');
+    if (views.duel.classList.contains('active')) {
+      endDuelByDisconnect();
+    }
+  });
+  conn.on('error', (err) => {
+    LOG('error', 'NET', '数据通道错误:', err);
+  });
+}
+
+function sendToPeer(obj) {
+  if (state.conn && state.conn.open) {
+    state.conn.send(obj);
+    LOG('debug', 'NET', '发送消息:', obj);
+  } else {
+    LOG('warn', 'NET', '连接未打开，无法发送:', obj);
+  }
+}
+
+// ============================================================
+//  消息处理
+// ============================================================
+function handlePeerMessage(data) {
+  if (!data || !data.type) return;
+
+  switch (data.type) {
+    case 'config':
+      // 加入方收到房主配置
+      if (state.role === 'guest') {
+        state.mode = data.mode;
+        state.roundTime = data.roundTime;
+        LOG('info', 'NET', '收到房主配置:', data);
+        $('timerInfo').textContent = `每轮 ${state.roundTime}s`;
+      }
+      break;
+
+    case 'round':
+      // 加入方收到新一轮题目
+      if (state.role === 'guest') {
+        applyRoundFromHost(data);
+      }
+      break;
+
+    case 'submit':
+      // 房主收到加入方提交
+      if (state.role === 'host') {
+        state.oppSubmitted = true;
+        state.oppCorrect = !!data.correct;
+        LOG('info', 'NET', '房主收到对手提交:', data);
+        updateOppStatusSubmitted(data.correct);
+        if (state.mySubmitted) hostResolveRound();
+      }
+      break;
+
+    case 'resolve':
+      // 加入方收到房主结算
+      if (state.role === 'guest') {
+        applyResolveFromHost(data);
+      }
+      break;
+
+    case 'forfeit-round':
+      // 对手放弃本轮
+      LOG('info', 'NET', '对手放弃本轮:', data);
+      showToast('🏳️ 对手放弃了本轮', 'warn');
+      state.oppSubmitted = true;
+      state.oppCorrect = false;
+      if (state.role === 'host' && state.mySubmitted) hostResolveRound();
+      if (state.role === 'guest') {
+        // 加入方收到房主转发的对手放弃，直接更新状态
+        updateOppStatusSubmitted(false);
+      }
+      break;
+
+    case 'forfeit-game':
+      LOG('info', 'NET', '对手放弃本局:', data);
+      showToast('🏳️ 对手放弃了本局', 'warn');
+      endDuelByOpponentForfeit();
+      break;
+
+    case 'rematch':
+      LOG('info', 'NET', '对手请求再来一局');
+      showToast('🔄 对手请求再来一局', 'success');
+      if (state.role === 'host') {
+        hostStartDuel();
+      }
+      break;
+
+    default:
+      LOG('debug', 'NET', '未知消息类型:', data.type);
+  }
+}
+
+// ============================================================
+//  房主：开始对决
+// ============================================================
+function hostStartDuel() {
+  state.duelId++;
+  LOG('info', 'DUEL', `=== 房主开始对决 #${state.duelId} ===`, 'mode:', state.mode, 'roundTime:', state.roundTime);
+
+  state.myScore = 0; state.oppScore = 0;
+  state.round = 0; state.rounds = [];
+  state.questions = buildQuestions(ROUND_COUNT);
+  state.myCorrectCount = 0; state.myTimes = [];
+  state.oppCorrectCount = 0;
+  state.locked = false; state.roundResolved = false;
+  state.forfeited = false; state.roundForfeited = false;
+
+  resetDuelUI();
+  showView('duel');
+
+  // 广播题目给加入方
+  sendToPeer({
+    type: 'round',
+    round: 0,
+    mode: state.mode,
+    roundTime: state.roundTime,
+    question: state.questions[0],
+    total: ROUND_COUNT
+  });
+
+  setTimeout(() => loadRound(), 300);
+}
+
+function resetDuelUI() {
+  $('myScore').textContent = '0';
+  $('oppScore').textContent = '0';
+  $('myBar').style.width = '0%';
+  $('oppBar').style.width = '0%';
+  $('timerInfo').textContent = `每轮 ${state.roundTime}s`;
+  $('forfeitBtn').disabled = false;
+  $('forfeitRoundBtn').disabled = false;
+
+  const dots = $('roundDots');
+  dots.innerHTML = '';
+  for (let i = 0; i < ROUND_COUNT; i++) {
+    const d = document.createElement('div');
+    d.className = 'round-dot';
+    d.dataset.round = i;
+    dots.appendChild(d);
+  }
+
+  const isSpell = state.mode === 'spell';
+  $('spellDuel').style.display = isSpell ? 'flex' : 'none';
+  $('choiceDuel').style.display = isSpell ? 'none' : 'flex';
+  $('duelFooterText').textContent = isSpell ? '拼写正确且更快者得胜' : '先答对更多题者获胜';
+}
+
+// ============================================================
+//  加入方：应用房主发来的题目
+// ============================================================
+function applyRoundFromHost(data) {
+  LOG('info', 'GUEST', '收到新一轮题目:', data.round + 1, 'word:', data.question.word.word);
+  state.duelId++;
+  state.mode = data.mode;
+  state.roundTime = data.roundTime;
+  state.round = data.round;
+  state.questions = [data.question]; // 加入方只持有当前题
+  state.locked = false;
+  state.roundResolved = false;
+  state.roundForfeited = false;
+  state.mySubmitted = false;
+  state.oppSubmitted = false;
+  state.oppCorrect = undefined;
+  state.timeLeft = state.roundTime;
+  state.spellInput = '';
+  state.spellChecked = false;
+  state.isOverallChecking = false;
+
+  if (state.duelId === 1) {
+    resetDuelUI();
+    showView('duel');
+  }
+
+  // 更新进度点
+  document.querySelectorAll('.round-dot').forEach((d, i) => {
+    d.classList.remove('current');
+    if (i === state.round) d.classList.add('current');
+  });
+
+  $('forfeitRoundBtn').disabled = false;
+  $('forfeitRoundBtn').style.display = 'inline-flex';
+
+  if (state.mode === 'spell') renderSpellRound(data.question);
+  else renderChoiceRound(data.question);
+
+  startTimer();
+}
+
+// ============================================================
+//  房主：结算
+// ============================================================
+function hostResolveRound() {
+  if (state.roundResolved) return;
+  state.roundResolved = true;
+  clearAutoNext();
+  stopTimer();
+
+  const myC = !!state.rounds[state.round]?.myCorrect;
+  const oppC = !!state.oppCorrect;
+  const wasForfeit = state.roundForfeited;
+
+  LOG('info', 'HOST', `房主结算第 ${state.round + 1} 轮`, { myC, oppC, wasForfeit, score:`${state.myScore}:${state.oppScore}` });
+
+  // 更新分数
+  if (oppC) state.oppScore++;
+  if (oppC) state.oppCorrectCount++;
+  updateScoreUI();
+  updateBars();
+
+  // 广播结算
+  sendToPeer({
+    type: 'resolve',
+    round: state.round,
+    myCorrect: myC,
+    oppCorrect: oppC,
+    forfeit: wasForfeit,
+    myScore: state.myScore,
+    oppScore: state.oppScore,
+    done: state.round + 1 >= ROUND_COUNT
+  });
+
+  updateRoundDot(myC, oppC, wasForfeit);
+  showRoundBannerForResult(myC, oppC, wasForfeit);
+
+  setTimeout(() => {
+    if (state.forfeited) return;
+    state.round++;
+    if (state.round >= ROUND_COUNT) {
+      hostEndDuel();
+    } else {
+      state.mySubmitted = false;
+      state.oppSubmitted = false;
+      state.oppCorrect = undefined;
+      // 广播下一轮题目
+      sendToPeer({
+        type: 'round',
+        round: state.round,
+        mode: state.mode,
+        roundTime: state.roundTime,
+        question: state.questions[state.round],
+        total: ROUND_COUNT
+      });
+      loadRound();
+    }
+  }, 1500);
+}
+
+// ============================================================
+//  加入方：应用房主结算
+// ============================================================
+function applyResolveFromHost(data) {
+  if (state.roundResolved) return;
+  state.roundResolved = true;
+  clearAutoNext();
+  stopTimer();
+
+  const myC = !!data.myCorrect;
+  const oppC = !!data.oppCorrect;
+  const wasForfeit = !!data.forfeit;
+
+  LOG('info', 'GUEST', `收到房主结算第 ${data.round + 1} 轮`, { myC, oppC, wasForfeit });
+
+  state.myScore = data.myScore;
+  state.oppScore = data.oppScore;
+  if (myC) state.myCorrectCount++;
+  if (oppC) state.oppCorrectCount++;
+  updateScoreUI();
+  updateBars();
+
+  updateRoundDot(myC, oppC, wasForfeit);
+  showRoundBannerForResult(myC, oppC, wasForfeit);
+
+  if (data.done) {
+    setTimeout(() => {
+      guestEndDuel(data.myScore, data.oppScore);
+    }, 1500);
+  }
+}
+
+function updateRoundDot(myC, oppC, wasForfeit) {
+  const dot = document.querySelector(`.round-dot[data-round="${state.round}"]`);
+  if (!dot) return;
+  dot.classList.remove('current');
+  if (wasForfeit) dot.classList.add('done-forfeit');
+  else if (myC && !oppC) dot.classList.add('done-win');
+  else if (!myC && oppC) dot.classList.add('done-lose');
+  else dot.classList.add('done-draw');
+}
+
+function showRoundBannerForResult(myC, oppC, wasForfeit) {
+  let text, cls;
+  if (wasForfeit) {
+    text = oppC ? '放弃本轮 · 对手得分' : '放弃本轮 · 对手未得分';
+    cls = 'forfeit';
+  } else if (myC && !oppC) { text = '你赢了这题！'; cls = 'win'; }
+  else if (!myC && oppC) { text = '对手赢了这题'; cls = 'lose'; }
+  else { text = myC ? '双方都答对' : '双方都答错'; cls = 'draw'; }
+  showRoundBanner(text, cls);
+}
+
+// ============================================================
+//  出题
+// ============================================================
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function buildQuestions(count) {
+  const pool = shuffle(WORD_BANK).slice(0, count);
+  const qs = pool.map(word => {
+    const distractors = shuffle(WORD_BANK.filter(w => w.word !== word.word))
+      .slice(0, 3).map(w => w.word);
+    return { word, options: shuffle([word.word, ...distractors]), correct: word.word };
+  });
+  LOG('info', 'QUIZ', '生成题目:', qs.map(q => q.word.word).join(', '));
+  return qs;
+}
+
+// ============================================================
+//  计时器
+// ============================================================
+function startTimer() {
+  stopTimer();
+  const timerEl = $('timer');
+  timerEl.textContent = state.timeLeft;
+  timerEl.classList.remove('warn');
+  LOG('debug', 'TIMER', '开始计时，剩余:', state.timeLeft, 's');
+  state.timerId = setInterval(() => {
+    state.timeLeft--;
+    timerEl.textContent = state.timeLeft;
+    if (state.timeLeft <= Math.min(3, Math.floor(state.roundTime / 5))) timerEl.classList.add('warn');
+    if (state.timeLeft <= 0) {
+      LOG('info', 'TIMER', '计时归零');
+      stopTimer(); onTimeout();
+    }
+  }, 1000);
+}
+function stopTimer() {
+  if (state.timerId) {
+    clearInterval(state.timerId); state.timerId = null;
+    LOG('debug', 'TIMER', '停止计时');
+  }
+  const timerEl = $('timer');
+  if (timerEl) timerEl.classList.remove('warn');
+}
+function clearAutoNext() {
+  if (state.autoNextTimer) {
+    clearTimeout(state.autoNextTimer); state.autoNextTimer = null;
+    LOG('debug', 'TIMER', '清除自动下一题定时器');
+  }
+}
+function startAutoNext() {
+  clearAutoNext();
+  LOG('debug', 'TIMER', '安排自动结算，1.2s 后');
+  state.autoNextTimer = setTimeout(() => {
+    state.autoNextTimer = null;
+    if (!state.roundResolved) submitMyResult();
+  }, 1200);
+}
+
+// ============================================================
+//  加载一轮（房主本地）
+// ============================================================
+function loadRound() {
+  if (state.forfeited) { LOG('warn', 'ROUND', '已放弃本局，忽略 loadRound'); return; }
+  if (state.round >= ROUND_COUNT) { hostEndDuel(); return; }
+  state.locked = false;
+  state.roundResolved = false;
+  state.roundForfeited = false;
+  state.timeLeft = state.roundTime;
+  state.mySubmitted = false;
+  state.oppSubmitted = false;
+  state.oppCorrect = undefined;
+  state.spellInput = '';
+  state.spellChecked = false;
+  state.isOverallChecking = false;
+  clearAutoNext();
+
+  const q = state.questions[state.round];
+  LOG('info', 'ROUND', `加载第 ${state.round + 1}/${ROUND_COUNT} 轮`, 'word:', q.word.word, 'mode:', state.mode);
+
+  document.querySelectorAll('.round-dot').forEach((d, i) => {
+    d.classList.remove('current');
+    if (i === state.round) d.classList.add('current');
+  });
+
+  $('forfeitRoundBtn').disabled = false;
+  $('forfeitRoundBtn').style.display = 'inline-flex';
+
+  if (state.mode === 'spell') renderSpellRound(q);
+  else renderChoiceRound(q);
+
+  startTimer();
+}
+
+// ============================================================
+//  拼写模式
+// ============================================================
+function renderSpellRound(q) {
+  const word = q.word;
+  const correct = word.word.toLowerCase();
+  const len = correct.length;
+
+  $('spellMeta').textContent = `第 ${state.round + 1} / ${ROUND_COUNT} 题`;
+  $('spellHint').innerHTML = `<span class="pos">${word.pos || ''}</span>${word.meaning || ''}`;
+  $('spellResult').textContent = '';
+  $('spellResult').className = 'spell-result';
+  $('spellResult').style.display = state.spellMode === 'overall' ? 'block' : 'none';
+
+  const row = $('letterRow');
+  row.innerHTML = '';
+  for (let i = 0; i < len; i++) {
+    const box = document.createElement('div');
+    box.className = 'letter-box empty';
+    box.dataset.index = i;
+    box.innerHTML = `<span class="char">&nbsp;</span><span class="fill"></span>`;
+    row.appendChild(box);
+  }
+
+  $('oppSpell').className = 'opp-spell thinking';
+  $('oppSpellLabel').textContent = '对手思考中...';
+
+  $('checkOverallBtn').style.display = state.spellMode === 'overall' ? 'inline-flex' : 'none';
+
+  const hidden = $('spellHiddenInput');
+  hidden.value = '';
+  hidden.oninput = onSpellInput;
+  hidden.onblur = () => {
+    setTimeout(() => {
+      if (document.activeElement !== hidden) hidden.focus();
+    }, 10);
+  };
+  row.onclick = () => hidden.focus();
+  setTimeout(() => hidden.focus(), 50);
+
+  $('checkOverallBtn').onclick = () => onOverallCheck(q);
+  $('clearSpellBtn').onclick = onClearSpell;
+  document.querySelectorAll('input[name="spellMode"]').forEach(el => {
+    el.checked = (el.value === state.spellMode);
+    el.onchange = function() {
+      state.spellMode = this.value;
+      state.spellChecked = false;
+      state.isOverallChecking = false;
+      state.spellInput = '';
+      clearAutoNext();
+      LOG('info', 'SPELL', '切换拼写检查模式:', state.spellMode);
+      renderSpellRound(q);
+    };
+  });
+}
+
+function onSpellInput(e) {
+  if (state.locked || state.isOverallChecking || state.forfeited || state.roundForfeited) return;
+  const q = state.questions[state.round] || (state.role === 'guest' ? state.questions[0] : null);
+  if (!q) { LOG('error', 'SPELL', 'onSpellInput 时无当前题目'); return; }
+
+  const input = e.target;
+  const raw = input.value;
+  const correct = q.word.word.toLowerCase();
+  const filtered = raw.replace(/[^a-zA-Z]/g, '').toLowerCase();
+  const newVal = filtered.slice(0, correct.length);
+
+  if (newVal !== raw) input.value = newVal;
+  if (newVal !== state.spellInput) {
+    state.spellInput = newVal;
+    state.spellChecked = false;
+    clearAutoNext();
+    updateSpellUI(q, state.spellInput, state.spellMode, false);
+  }
+  input.setSelectionRange(state.spellInput.length, state.spellInput.length);
+}
+
+function updateSpellUI(q, input, mode, checked) {
+  const boxes = document.querySelectorAll('#letterRow .letter-box');
+  const correct = q.word.word.toLowerCase();
+  const chars = input.split('');
+  const len = correct.length;
+
+  boxes.forEach((box, i) => {
+    const charSpan = box.querySelector('.char');
+    const fill = box.querySelector('.fill');
+    const char = chars[i] || '';
+    charSpan.textContent = char || '\u00A0';
+    box.classList.remove('correct', 'wrong', 'filled', 'empty', 'active');
+    if (char) box.classList.add('filled'); else box.classList.add('empty');
+    if (i === chars.length) box.classList.add('active');
+    fill.style.transform = 'scaleX(0)';
+
+    if (checked && mode === 'overall' && i < len && char) {
+      const isCorrect = char === correct[i];
+      box.classList.add(isCorrect ? 'correct' : 'wrong');
+      fill.style.transform = 'scaleX(1)';
+    } else if (mode === 'realtime' && char && i < len) {
+      const isCorrect = char === correct[i];
+      box.classList.add(isCorrect ? 'correct' : 'wrong');
+      fill.style.transform = 'scaleX(1)';
+    } else if (mode === 'realtime' && char && i >= len) {
+      box.classList.add('wrong');
+      fill.style.transform = 'scaleX(1)';
+    }
+  });
+
+  const resultEl = $('spellResult');
+  if (mode === 'realtime') {
+    const allCorrect = chars.length === len && chars.every((c, i) => c === correct[i]);
+    if (allCorrect) {
+      resultEl.textContent = '🎉 完全正确！';
+      resultEl.className = 'spell-result success';
+      state.spellChecked = true;
+      LOG('success', 'SPELL', '实时检查：拼写正确', q.word.word);
+      onSpellSuccess(q);
+    } else if (chars.length > 0) {
+      resultEl.textContent = '✏️ 继续拼写...';
+      resultEl.className = 'spell-result';
+    } else {
+      resultEl.textContent = '';
+      resultEl.className = 'spell-result';
+    }
+  }
+}
+
+function onSpellSuccess(q) {
+  if (state.locked || state.roundResolved || state.forfeited || state.roundForfeited) return;
+  state.locked = true;
+  stopTimer();
+  const timeUsed = state.roundTime - state.timeLeft;
+  state.myScore++;
+  state.myCorrectCount++;
+  state.myTimes.push(timeUsed);
+  bumpScore('myScore');
+  updateBars();
+  state.rounds[state.round] = state.rounds[state.round] || {};
+  state.rounds[state.round].myCorrect = true;
+  state.rounds[state.round].myTime = timeUsed;
+  $('forfeitRoundBtn').disabled = true;
+  LOG('success', 'DUEL', `玩家答对，用时 ${timeUsed}s`, '当前比分', `${state.myScore}:${state.oppScore}`);
+  startAutoNext();
+}
+
+function onOverallCheck(q) {
+  if (state.locked || state.isOverallChecking || state.forfeited || state.roundForfeited) return;
+  if (state.spellInput.length === 0) { showToast('✏️ 请先输入单词', 'error'); LOG('warn', 'SPELL', '整体检查：输入为空'); return; }
+  state.isOverallChecking = true;
+  clearAutoNext();
+  LOG('info', 'SPELL', '整体检查开始，输入:', state.spellInput);
+  const resultEl = $('spellResult');
+  resultEl.textContent = '⏳ 检查中...';
+  resultEl.className = 'spell-result';
+
+  const boxes = document.querySelectorAll('#letterRow .letter-box');
+  const correct = q.word.word.toLowerCase();
+  const chars = state.spellInput.split('');
+  const len = correct.length;
+
+  boxes.forEach(box => {
+    box.classList.remove('correct', 'wrong', 'checking');
+    box.querySelector('.fill').style.transform = 'scaleX(0)';
+  });
+
+  let delay = 0;
+  boxes.forEach((box, i) => {
+    if (i >= chars.length && i >= len) return;
+    const char = chars[i] || '';
+    const isCorrect = (i < len) && (char === correct[i]);
+    setTimeout(() => {
+      if (i < len && char) {
+        box.classList.add(isCorrect ? 'correct' : 'wrong');
+        box.querySelector('.fill').style.transform = 'scaleX(1)';
+      } else if (i < chars.length && i >= len) {
+        box.classList.add('wrong');
+        box.querySelector('.fill').style.transform = 'scaleX(1)';
+      }
+    }, delay);
+    delay += 80;
+  });
+
+  setTimeout(() => {
+    state.isOverallChecking = false;
+    const allCorrect = chars.length === len && chars.every((c, i) => c === correct[i]);
+    resultEl.textContent = allCorrect ? '🎉 完全正确！' : '❌ 拼写有误，再试试吧';
+    resultEl.className = 'spell-result ' + (allCorrect ? 'success' : 'fail');
+    LOG('info', 'SPELL', '整体检查结果:', allCorrect ? '正确' : '错误', '输入:', state.spellInput);
+    if (allCorrect) {
+      state.spellChecked = true;
+      onSpellSuccess(q);
+    } else {
+      state.spellChecked = true;
+      state.locked = true;
+      stopTimer();
+      $('forfeitRoundBtn').disabled = true;
+      const timeUsed = state.roundTime - state.timeLeft;
+      state.myTimes.push(timeUsed);
+      state.rounds[state.round] = state.rounds[state.round] || {};
+      state.rounds[state.round].myCorrect = false;
+      state.rounds[state.round].myTime = timeUsed;
+      startAutoNext();
+    }
+    const hidden = $('spellHiddenInput');
+    if (hidden) hidden.focus();
+  }, delay + 300);
+}
+
+function onClearSpell() {
+  if (state.locked || state.forfeited || state.roundForfeited) return;
+  state.spellInput = '';
+  state.spellChecked = false;
+  state.isOverallChecking = false;
+  clearAutoNext();
+  const hidden = $('spellHiddenInput');
+  if (hidden) { hidden.value = ''; hidden.focus(); }
+  const q = state.questions[state.round] || (state.role === 'guest' ? state.questions[0] : null);
+  if (q) updateSpellUI(q, '', state.spellMode, false);
+  $('spellResult').textContent = '';
+  $('spellResult').className = 'spell-result';
+  document.querySelectorAll('#letterRow .letter-box').forEach(box => {
+    box.classList.remove('correct', 'wrong', 'filled', 'checking', 'active');
+    box.classList.add('empty');
+    box.querySelector('.fill').style.transform = 'scaleX(0)';
+    box.querySelector('.char').textContent = '\u00A0';
+  });
+  LOG('debug', 'SPELL', '已清空输入');
+}
+
+// ============================================================
+//  选择题模式
+// ============================================================
+function renderChoiceRound(q) {
+  $('choiceMeta').textContent = `第 ${state.round + 1} / ${ROUND_COUNT} 题`;
+  $('questionMeaning').innerHTML = `<span class="pos">${q.word.pos || ''}</span>${q.word.meaning}`;
+
+  const optEl = $('options');
+  optEl.innerHTML = '';
+  q.options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.textContent = opt;
+    btn.dataset.word = opt;
+    btn.addEventListener('click', () => onOptionClick(opt, btn));
+    optEl.appendChild(btn);
+  });
+
+  $('oppStatus').className = 'opp-status thinking';
+  $('oppStatusText').textContent = '对手思考中...';
+}
+
+function onOptionClick(opt, btn) {
+  if (state.locked || state.roundResolved || state.forfeited || state.roundForfeited) return;
+  state.locked = true;
+  stopTimer();
+  const q = state.questions[state.round] || (state.role === 'guest' ? state.questions[0] : null);
+  const isCorrect = opt === q.correct;
+  const timeUsed = state.roundTime - state.timeLeft;
+
+  document.querySelectorAll('#options .option-btn').forEach(b => b.disabled = true);
+  if (isCorrect) {
+    btn.classList.add('correct');
+    state.myScore++;
+    state.myCorrectCount++;
+    state.myTimes.push(timeUsed);
+    bumpScore('myScore');
+    showToast('✅ 答对了！', 'success');
+  } else {
+    btn.classList.add('wrong');
+    document.querySelectorAll('#options .option-btn').forEach(b => {
+      if (b.dataset.word === q.correct) b.classList.add('reveal-correct');
+    });
+    showToast('❌ 答错了', 'error');
+  }
+  $('forfeitRoundBtn').disabled = true;
+  state.rounds[state.round] = state.rounds[state.round] || {};
+  state.rounds[state.round].myCorrect = isCorrect;
+  state.rounds[state.round].myTime = timeUsed;
+  updateBars();
+  LOG('info', 'CHOICE', `玩家选择 ${opt}，${isCorrect ? '正确' : '错误'}，用时 ${timeUsed}s`);
+
+  submitMyResult(isCorrect);
+}
+
+// ============================================================
+//  提交我的结果
+// ============================================================
+function submitMyResult(forcedCorrect) {
+  if (state.mySubmitted || state.roundResolved) return;
+  state.mySubmitted = true;
+
+  const r = state.rounds[state.round] || {};
+  const correct = (forcedCorrect !== undefined) ? forcedCorrect : !!r.myCorrect;
+
+  LOG('info', 'SUBMIT', `提交本轮结果: correct=${correct}`, 'role:', state.role);
+
+  if (state.role === 'host') {
+    // 房主本地记录对手状态由消息驱动，自己提交后看对手是否已提交
+    if (state.oppSubmitted) {
+      hostResolveRound();
+    } else {
+      LOG('debug', 'HOST', '等待对手提交...');
+    }
+  } else {
+    // 加入方发送给房主
+    sendToPeer({ type:'submit', round: state.round, correct });
+    LOG('debug', 'GUEST', '已发送提交，等待房主结算');
+  }
+}
+
+// ============================================================
+//  超时
+// ============================================================
+function onTimeout() {
+  if (state.locked || state.roundResolved || state.forfeited) return;
+  state.locked = true;
+  if (state.mode === 'choice') {
+    const q = state.questions[state.round] || (state.role === 'guest' ? state.questions[0] : null);
+    document.querySelectorAll('#options .option-btn').forEach(b => {
+      b.disabled = true;
+      if (q && b.dataset.word === q.correct) b.classList.add('reveal-correct');
+    });
+  }
+  if (state.mode === 'spell') {
+    $('spellResult').textContent = '⏰ 超时';
+    $('spellResult').className = 'spell-result fail';
+  }
+  $('forfeitRoundBtn').disabled = true;
+  showToast('⏰ 超时了', 'error');
+  LOG('warn', 'TIMER', `第 ${state.round + 1} 轮超时`);
+  state.rounds[state.round] = state.rounds[state.round] || {};
+  state.rounds[state.round].myCorrect = false;
+  state.rounds[state.round].myTime = state.roundTime;
+  submitMyResult(false);
+}
+
+// ============================================================
+//  放弃本轮
+// ============================================================
+function forfeitRound() {
+  if (state.locked || state.roundResolved || state.forfeited || state.roundForfeited) {
+    LOG('warn', 'FORFEIT', '放弃本轮被守卫拦截');
+    return;
+  }
+  LOG('info', 'FORFEIT', `放弃本轮 #${state.round + 1}`);
+  state.roundForfeited = true;
+  state.locked = true;
+  stopTimer();
+  clearAutoNext();
+  $('forfeitRoundBtn').disabled = true;
+
+  state.rounds[state.round] = state.rounds[state.round] || {};
+  state.rounds[state.round].myCorrect = false;
+  state.rounds[state.round].myTime = state.roundTime - state.timeLeft;
+  state.myTimes.push(state.rounds[state.round].myTime);
+  showToast('🏳️ 已放弃本轮', 'warn');
+
+  if (state.mode === 'spell') {
+    $('spellResult').textContent = '🏳️ 已放弃本轮';
+    $('spellResult').className = 'spell-result fail';
+  } else {
+    const q = state.questions[state.round] || (state.role === 'guest' ? state.questions[0] : null);
+    document.querySelectorAll('#options .option-btn').forEach(b => {
+      b.disabled = true;
+      if (q && b.dataset.word === q.correct) b.classList.add('reveal-correct');
+    });
+  }
+
+  // 通知对手
+  sendToPeer({ type:'forfeit-round', round: state.round });
+  submitMyResult(false);
+}
+
+// ============================================================
+//  放弃本局
+// ============================================================
+const forfeitOverlay = $('forfeitModalOverlay');
+const forfeitRoundOverlay = $('forfeitRoundModalOverlay');
+
+function openForfeitModal() {
+  if (views.duel.classList.contains('active') && !state.forfeited) {
+    forfeitOverlay.classList.add('show');
+  }
+}
+function closeForfeitModal() { forfeitOverlay.classList.remove('show'); }
+
+function openForfeitRoundModal() {
+  if (views.duel.classList.contains('active') && !state.forfeited &&
+      !state.roundForfeited && !state.locked && !state.roundResolved) {
+    forfeitRoundOverlay.classList.add('show');
+  }
+}
+function closeForfeitRoundModal() { forfeitRoundOverlay.classList.remove('show'); }
+
+$('forfeitBtn').addEventListener('click', openForfeitModal);
+$('forfeitModalCloseBtn').addEventListener('click', closeForfeitModal);
+$('forfeitCancelBtn').addEventListener('click', closeForfeitModal);
+forfeitOverlay.addEventListener('click', e => {
+  if (e.target === forfeitOverlay) closeForfeitModal();
+});
+
+$('forfeitRoundBtn').addEventListener('click', openForfeitRoundModal);
+$('forfeitRoundModalCloseBtn').addEventListener('click', closeForfeitRoundModal);
+$('forfeitRoundCancelBtn').addEventListener('click', closeForfeitRoundModal);
+forfeitRoundOverlay.addEventListener('click', e => {
+  if (e.target === forfeitRoundOverlay) closeForfeitRoundModal();
+});
+
+$('forfeitRoundConfirmBtn').addEventListener('click', () => {
+  closeForfeitRoundModal();
+  forfeitRound();
+});
+
+$('forfeitConfirmBtn').addEventListener('click', () => {
+  closeForfeitModal();
+  forfeitDuel();
+});
+
+function forfeitDuel() {
+  if (state.forfeited) return;
+  LOG('info', 'FORFEIT', '放弃本局');
+  state.forfeited = true;
+  state.locked = true;
+  state.roundResolved = true;
+  stopTimer();
+  clearAutoNext();
+  $('forfeitBtn').disabled = true;
+  $('forfeitRoundBtn').disabled = true;
+  showToast('🏳️ 已放弃本局', 'error');
+  sendToPeer({ type:'forfeit-game' });
+  endDuel(true);
+}
+
+function endDuelByOpponentForfeit() {
+  stopTimer(); clearAutoNext();
+  state.forfeited = true;
+  state.locked = true;
+  state.roundResolved = true;
+  const title = $('resultTitle');
+  title.textContent = '🎉 对手放弃了本局';
+  title.className = 'win';
+  $('resultTrophy').textContent = '🏆';
+  showView('result');
+}
+
+function endDuelByDisconnect() {
+  stopTimer(); clearAutoNext();
+  state.forfeited = true;
+  state.locked = true;
+  state.roundResolved = true;
+  const title = $('resultTitle');
+  title.textContent = '⚠️ 对手已断开';
+  title.className = 'lose';
+  $('resultTrophy').textContent = '📡';
+  showView('result');
+}
+
+// ============================================================
+//  结束
+// ============================================================
+function hostEndDuel() {
+  stopTimer(); clearAutoNext();
+  LOG('info', 'HOST', `=== 房主结束对决 ===`, { my: state.myScore, opp: state.oppScore });
+  updateScoreUI();
+  finishDuelUI(false);
+}
+
+function guestEndDuel(my, opp) {
+  stopTimer(); clearAutoNext();
+  state.myScore = my; state.oppScore = opp;
+  LOG('info', 'GUEST', `=== 加入方结束对决 ===`, { my, opp });
+  updateScoreUI();
+  finishDuelUI(false);
+}
+
+function finishDuelUI(isForfeit) {
+  const my = state.myScore, opp = state.oppScore;
+  $('finalMe').textContent = my;
+  $('finalOpp').textContent = opp;
+  $('statCorrect').textContent = state.myCorrectCount;
+  $('statOppCorrect').textContent = state.oppCorrectCount;
+  const avg = state.myTimes.length
+    ? (state.myTimes.reduce((a, b) => a + b, 0) / state.myTimes.length).toFixed(1)
+    : '0';
+  $('statAvg').textContent = avg + 's';
+
+  const title = $('resultTitle');
+  const trophy = $('resultTrophy');
+  if (isForfeit) {
+    title.textContent = '🏳️ 你放弃了本局';
+    title.className = 'forfeit';
+    trophy.textContent = '🏳️';
+  } else if (my > opp) {
+    title.textContent = '🎉 你赢了！'; title.className = 'win'; trophy.textContent = '🏆';
+  } else if (my < opp) {
+    title.textContent = '😢 惜败'; title.className = 'lose'; trophy.textContent = '💪';
+  } else {
+    title.textContent = '🤝 平局'; title.className = 'draw'; trophy.textContent = '🤝';
+  }
+  showView('result');
+}
+
+function endDuel(isForfeit = false) {
+  stopTimer(); clearAutoNext();
+  finishDuelUI(isForfeit);
+}
+
+// ============================================================
+//  UI 更新
+// ============================================================
+function updateScoreUI() {
+  $('myScore').textContent = state.myScore;
+  $('oppScore').textContent = state.oppScore;
+}
+function bumpScore(id) {
+  const el = $(id);
+  el.textContent = id === 'myScore' ? state.myScore : state.oppScore;
+  el.classList.remove('bump');
+  void el.offsetWidth;
+  el.classList.add('bump');
+}
+function updateBars() {
+  $('myBar').style.width = (state.myScore / ROUND_COUNT * 100) + '%';
+  $('oppBar').style.width = (state.oppScore / ROUND_COUNT * 100) + '%';
+}
+function updateOppStatusSubmitted(correct) {
+  if (state.mode === 'spell') {
+    $('oppSpell').className = 'opp-spell answered';
+    $('oppSpellLabel').textContent = '对手已提交';
+  } else {
+    $('oppStatus').className = 'opp-status answered';
+    $('oppStatusText').textContent = '对手已提交';
+  }
+}
+function showRoundBanner(text, cls) {
+  const banner = $('roundBanner');
+  const t = $('roundBannerText');
+  t.textContent = text;
+  t.className = 'text ' + cls;
+  banner.classList.add('show');
+  setTimeout(() => banner.classList.remove('show'), 1300);
+}
+
+// ============================================================
+//  大厅按钮
+// ============================================================
+$('createRoomBtn').addEventListener('click', () => {
+  createRoom();
+});
+
+$('joinRoomBtn').addEventListener('click', () => {
+  const code = $('joinCodeInput').value.trim().toUpperCase();
+  if (code.length !== 6) { showToast('请输入 6 位房间码', 'error'); LOG('warn', 'ROOM', '房间码长度不符:', code); return; }
+  joinRoom(code);
+});
+
+$('cancelRoomBtn').addEventListener('click', () => {
+  destroyPeer();
+  showView('lobby');
+  LOG('info', 'ROOM', '取消创建房间');
+});
+
+$('backLobbyBtn').addEventListener('click', () => {
+  stopTimer(); clearAutoNext();
+  closeForfeitModal(); closeForfeitRoundModal();
+  destroyPeer();
+  showView('lobby');
+  LOG('info', 'NAV', '返回大厅，清理所有定时器与连接');
+});
+
+$('backLobbyFromResultBtn').addEventListener('click', () => {
+  destroyPeer();
+  showView('lobby');
+});
+$('rematchBtn').addEventListener('click', () => {
+  LOG('info', 'NAV', '再来一局');
+  if (state.role === 'host') {
+    sendToPeer({ type:'rematch' });
+    hostStartDuel();
+  } else {
+    sendToPeer({ type:'rematch' });
+    showToast('已请求再来一局，等待房主开始', 'success');
+  }
+});
+
+function renderPlayersList(players) {
+  $('playersList').innerHTML = players.map(p => `
+    <div class="player-chip ${p.self ? 'self' : ''}">
+      <span class="dot" style="background:${p.self ? 'var(--primary)' : 'var(--green)'}"></span>
+      ${p.name}
+      <span class="tag">${p.self ? '我' : '已加入'}</span>
+    </div>
+  `).join('');
+  LOG('debug', 'ROOM', '渲染玩家列表:', players.map(p => p.name).join(','));
+}
+
+// ============================================================
+//  键盘
+// ============================================================
+document.addEventListener('keydown', e => {
+  if (forfeitOverlay.classList.contains('show')) {
+    if (e.key === 'Escape') closeForfeitModal();
+    return;
+  }
+  if (forfeitRoundOverlay.classList.contains('show')) {
+    if (e.key === 'Escape') closeForfeitRoundModal();
+    return;
+  }
+  if (views.duel.classList.contains('active')) {
+    const hidden = $('spellHiddenInput');
+    if (state.mode === 'spell' && hidden && document.activeElement !== hidden) hidden.focus();
+    if (e.key === 'Escape' && state.mode === 'spell') onClearSpell();
+  }
+});
+
+LOG('info', 'INIT', '联机版对决初始化完成', {
+  rounds: ROUND_COUNT,
+  defaultTime: DEFAULT_ROUND_TIME,
+  words: WORD_BANK.length
+});
+console.log('💡 联机版：房主创建房间 → 分享房间码 → 好友加入。Ctrl+Shift+L 打开日志面板');
+</script>
+
+</body>
+</html>
