@@ -92,6 +92,16 @@ body{display:flex;align-items:center;justify-content:center;padding:24px}
 .time-custom:focus{outline:none;border-color:var(--primary)}
 .time-setting .unit{font-size:12px;color:var(--text-dim)}
 
+.wordbank-setting{
+  display:flex;align-items:center;gap:10px;background:#faf9f6;
+  border:1px solid var(--border);border-radius:10px;padding:10px 16px;flex-wrap:wrap;justify-content:center;
+}
+.wordbank-setting .label{font-size:13px;color:var(--text-dim);font-weight:500}
+.wordbank-setting .status{font-size:12px;color:var(--text-dim)}
+.wordbank-setting .status.loaded{color:var(--green)}
+.file-input-wrap{position:relative;display:inline-block}
+.file-input-wrap input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer}
+
 .lobby-panel{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:4px}
 .lobby-card{
   width:250px;background:#faf9f6;border:1px solid var(--border);
@@ -304,7 +314,7 @@ body{display:flex;align-items:center;justify-content:center;padding:24px}
 .modal-overlay.show{opacity:1;visibility:visible}
 .modal-box{
   background:var(--card-bg);border-radius:var(--radius);
-  box-shadow:0 12px 40px rgba(0,0,0,.2);max-width:380px;width:90%;
+  box-shadow:0 12px 40px rgba(0,0,0,.2);max-width:420px;width:90%;
   overflow:hidden;animation:modalFadeIn .2s ease;
 }
 @keyframes modalFadeIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
@@ -408,7 +418,7 @@ body{display:flex;align-items:center;justify-content:center;padding:24px}
   .final-score{font-size:32px}
   .result-stats{gap:18px}
   .mode-option{padding:7px 13px;font-size:12px}
-  .time-setting{padding:8px 12px;gap:6px}
+  .time-setting,.wordbank-setting{padding:8px 12px;gap:6px}
   .time-chip{padding:4px 10px;font-size:11px}
   .duel-footer{padding:8px 14px}
   .log-panel{width:94vw;height:260px}
@@ -473,6 +483,16 @@ body{display:flex;align-items:center;justify-content:center;padding:24px}
         <span class="unit">秒</span>
       </div>
 
+      <div class="wordbank-setting">
+        <span class="label">📚 词库</span>
+        <span class="status" id="wordbankStatus">内置示例词库（15 词）</span>
+        <div class="file-input-wrap">
+          <button class="btn btn-sm">📂 导入 JSON</button>
+          <input type="file" accept=".json" id="wordbankFileInput">
+        </div>
+        <button class="btn btn-sm" id="wordbankResetBtn">↺ 恢复内置</button>
+      </div>
+
       <div class="lobby-panel">
         <div class="lobby-card">
           <div class="icon">🏠</div>
@@ -535,7 +555,6 @@ body{display:flex;align-items:center;justify-content:center;padding:24px}
         </div>
       </div>
 
-      <!-- 拼写对决区 -->
       <div class="spell-duel" id="spellDuel">
         <div class="question-meta" id="spellMeta">第 1 / 5 题</div>
         <div class="spell-hint" id="spellHint"></div>
@@ -557,7 +576,6 @@ body{display:flex;align-items:center;justify-content:center;padding:24px}
         <input type="text" class="spell-input" id="spellHiddenInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
       </div>
 
-      <!-- 选择题对决区 -->
       <div class="choice-duel" id="choiceDuel" style="display:none">
         <div class="question-meta" id="choiceMeta">第 1 / 5 题</div>
         <div class="question-meaning" id="questionMeaning"></div>
@@ -568,7 +586,6 @@ body{display:flex;align-items:center;justify-content:center;padding:24px}
         </div>
       </div>
 
-      <!-- 本轮操作 -->
       <div class="round-actions">
         <button class="btn btn-warn btn-sm" id="forfeitRoundBtn">🏳️ 放弃本轮</button>
       </div>
@@ -733,8 +750,9 @@ const ROUND_COUNT = 5;
 const DEFAULT_ROUND_TIME = 15;
 const MIN_ROUND_TIME = 5;
 const MAX_ROUND_TIME = 120;
+const WORD_BANK_STORAGE_KEY = 'vocabflow-duel-wordbank';
 
-const WORD_BANK = [
+const DEFAULT_WORD_BANK = [
   { word:'example', phonetic:'/ɪɡˈzɑːmpl/', pos:'n.', meaning:'例子，范例' },
   { word:'sample', phonetic:'/ˈsɑːmpl/', pos:'n.', meaning:'样本，样品' },
   { word:'test', phonetic:'/test/', pos:'n./v.', meaning:'测试，测验' },
@@ -751,6 +769,8 @@ const WORD_BANK = [
   { word:'memory', phonetic:'/ˈmeməri/', pos:'n.', meaning:'记忆，回忆' },
   { word:'review', phonetic:'/rɪˈvjuː/', pos:'v./n.', meaning:'复习，回顾' },
 ];
+
+let WORD_BANK = DEFAULT_WORD_BANK.slice();
 
 const state = {
   mode: 'spell',
@@ -778,8 +798,7 @@ const state = {
   roundForfeited: false,
   duelId: 0,
 
-  // 联机
-  role: null,          // 'host' | 'guest'
+  role: null,
   roomCode: null,
   peer: null,
   conn: null,
@@ -823,6 +842,106 @@ function genRoomCode() {
   for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
   return code;
 }
+
+// ============================================================
+//  词库加载
+// ============================================================
+function parseWordbankJSON(json) {
+  try {
+    const data = typeof json === 'string' ? JSON.parse(json) : json;
+    const words = [];
+    const units = [];
+    for (const key in data) {
+      if (Array.isArray(data[key]) && data[key].length > 0) {
+        units.push(key);
+        for (const item of data[key]) {
+          if (item && item.word && item.meaning) {
+            words.push({
+              word: String(item.word).trim(),
+              phonetic: item.phonetic ? String(item.phonetic) : '',
+              pos: item.pos ? String(item.pos) : '',
+              meaning: String(item.meaning).trim(),
+              unit: key
+            });
+          }
+        }
+      }
+    }
+    if (words.length === 0) return { ok: false, error: '未找到有效单词数据' };
+    return { ok: true, words, units };
+  } catch (e) {
+    return { ok: false, error: 'JSON 解析失败: ' + e.message };
+  }
+}
+
+function applyWordbank(words, sourceLabel) {
+  WORD_BANK = words;
+  updateWordbankStatus(sourceLabel || `自定义词库（${words.length} 词）`);
+  LOG('success', 'WORD', `词库已应用：${words.length} 个单词`, sourceLabel || '');
+}
+
+function updateWordbankStatus(label) {
+  const el = $('wordbankStatus');
+  if (!el) return;
+  el.textContent = label;
+  el.className = 'status loaded';
+}
+
+function resetWordbank() {
+  WORD_BANK = DEFAULT_WORD_BANK.slice();
+  try { localStorage.removeItem(WORD_BANK_STORAGE_KEY); } catch {}
+  $('wordbankStatus').textContent = `内置示例词库（${WORD_BANK.length} 词）`;
+  $('wordbankStatus').className = 'status';
+  LOG('info', 'WORD', '恢复内置词库');
+}
+
+function loadWordbankFromStorage() {
+  try {
+    const raw = localStorage.getItem(WORD_BANK_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      WORD_BANK = parsed;
+      updateWordbankStatus(`自定义词库（${parsed.length} 词）`);
+      LOG('info', 'WORD', '从 localStorage 恢复自定义词库:', parsed.length, '词');
+    }
+  } catch (e) {
+    LOG('warn', 'WORD', '读取本地词库失败:', e.message);
+  }
+}
+
+function saveWordbankToStorage() {
+  try {
+    localStorage.setItem(WORD_BANK_STORAGE_KEY, JSON.stringify(WORD_BANK));
+  } catch (e) {
+    LOG('warn', 'WORD', '保存词库到 localStorage 失败:', e.message);
+  }
+}
+
+$('wordbankFileInput').addEventListener('change', function(e) {
+  const file = this.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const res = parseWordbankJSON(ev.target.result);
+    if (!res.ok) {
+      showToast('❌ ' + res.error, 'error');
+      LOG('error', 'WORD', '导入失败:', res.error);
+      return;
+    }
+    applyWordbank(res.words, `自定义词库（${res.words.length} 词 · ${res.units.length} 单元）`);
+    saveWordbankToStorage();
+    showToast(`✅ 已导入 ${res.words.length} 个单词，共 ${res.units.length} 个单元`, 'success');
+  };
+  reader.onerror = function() {
+    showToast('❌ 读取文件失败', 'error');
+    LOG('error', 'WORD', 'FileReader 读取失败');
+  };
+  reader.readAsText(file);
+  this.value = '';
+});
+
+$('wordbankResetBtn').addEventListener('click', resetWordbank);
 
 // ============================================================
 //  大厅：模式 & 限时
@@ -886,6 +1005,11 @@ function destroyPeer() {
 
 function createRoom() {
   destroyPeer();
+  if (WORD_BANK.length < ROUND_COUNT) {
+    showToast(`⚠️ 词库不足 ${ROUND_COUNT} 个单词，无法开始`, 'error');
+    LOG('error', 'WORD', '词库不足，当前:', WORD_BANK.length);
+    return;
+  }
   const code = genRoomCode();
   state.roomCode = code;
   state.role = 'host';
@@ -919,8 +1043,12 @@ function createRoom() {
       LOG('success', 'NET', '数据通道已打开');
       renderPlayersList([{ name:'我', self:true }, { name:'好友', self:false }]);
       $('waitingText').textContent = '对手已加入，即将开始...';
-      // 房主发送开局配置
-      sendToPeer({ type:'config', mode: state.mode, roundTime: state.roundTime });
+      sendToPeer({
+        type:'config',
+        mode: state.mode,
+        roundTime: state.roundTime,
+        wordbankSize: WORD_BANK.length
+      });
       setTimeout(() => hostStartDuel(), 800);
     });
   });
@@ -1015,7 +1143,6 @@ function handlePeerMessage(data) {
 
   switch (data.type) {
     case 'config':
-      // 加入方收到房主配置
       if (state.role === 'guest') {
         state.mode = data.mode;
         state.roundTime = data.roundTime;
@@ -1025,41 +1152,34 @@ function handlePeerMessage(data) {
       break;
 
     case 'round':
-      // 加入方收到新一轮题目
       if (state.role === 'guest') {
         applyRoundFromHost(data);
       }
       break;
 
     case 'submit':
-      // 房主收到加入方提交
       if (state.role === 'host') {
         state.oppSubmitted = true;
         state.oppCorrect = !!data.correct;
         LOG('info', 'NET', '房主收到对手提交:', data);
-        updateOppStatusSubmitted(data.correct);
+        updateOppStatusSubmitted();
         if (state.mySubmitted) hostResolveRound();
       }
       break;
 
     case 'resolve':
-      // 加入方收到房主结算
       if (state.role === 'guest') {
         applyResolveFromHost(data);
       }
       break;
 
     case 'forfeit-round':
-      // 对手放弃本轮
       LOG('info', 'NET', '对手放弃本轮:', data);
       showToast('🏳️ 对手放弃了本轮', 'warn');
       state.oppSubmitted = true;
       state.oppCorrect = false;
+      updateOppStatusSubmitted();
       if (state.role === 'host' && state.mySubmitted) hostResolveRound();
-      if (state.role === 'guest') {
-        // 加入方收到房主转发的对手放弃，直接更新状态
-        updateOppStatusSubmitted(false);
-      }
       break;
 
     case 'forfeit-game':
@@ -1072,7 +1192,11 @@ function handlePeerMessage(data) {
       LOG('info', 'NET', '对手请求再来一局');
       showToast('🔄 对手请求再来一局', 'success');
       if (state.role === 'host') {
-        hostStartDuel();
+        if (!views.duel.classList.contains('active') || state.roundResolved) {
+          hostStartDuel();
+        } else {
+          LOG('debug', 'HOST', '房主已在对决中，忽略重复 rematch');
+        }
       }
       break;
 
@@ -1082,11 +1206,19 @@ function handlePeerMessage(data) {
 }
 
 // ============================================================
-//  房主：开始对决
+//  房主：开始对决（带防抖锁）
 // ============================================================
+let hostStartLock = false;
 function hostStartDuel() {
+  if (hostStartLock) {
+    LOG('debug', 'HOST', 'hostStartDuel 正在执行，忽略重复调用');
+    return;
+  }
+  hostStartLock = true;
+  setTimeout(() => { hostStartLock = false; }, 800);
+
   state.duelId++;
-  LOG('info', 'DUEL', `=== 房主开始对决 #${state.duelId} ===`, 'mode:', state.mode, 'roundTime:', state.roundTime);
+  LOG('info', 'DUEL', `=== 房主开始对决 #${state.duelId} ===`, 'mode:', state.mode, 'roundTime:', state.roundTime, 'wordbank:', WORD_BANK.length);
 
   state.myScore = 0; state.oppScore = 0;
   state.round = 0; state.rounds = [];
@@ -1095,11 +1227,11 @@ function hostStartDuel() {
   state.oppCorrectCount = 0;
   state.locked = false; state.roundResolved = false;
   state.forfeited = false; state.roundForfeited = false;
+  state.mySubmitted = false; state.oppSubmitted = false; state.oppCorrect = undefined;
 
   resetDuelUI();
   showView('duel');
 
-  // 广播题目给加入方
   sendToPeer({
     type: 'round',
     round: 0,
@@ -1137,7 +1269,7 @@ function resetDuelUI() {
 }
 
 // ============================================================
-//  加入方：应用房主发来的题目
+//  加入方：应用房主发来的题目（重赛也能切回对决）
 // ============================================================
 function applyRoundFromHost(data) {
   LOG('info', 'GUEST', '收到新一轮题目:', data.round + 1, 'word:', data.question.word.word);
@@ -1145,7 +1277,7 @@ function applyRoundFromHost(data) {
   state.mode = data.mode;
   state.roundTime = data.roundTime;
   state.round = data.round;
-  state.questions = [data.question]; // 加入方只持有当前题
+  state.questions = [data.question];
   state.locked = false;
   state.roundResolved = false;
   state.roundForfeited = false;
@@ -1157,12 +1289,11 @@ function applyRoundFromHost(data) {
   state.spellChecked = false;
   state.isOverallChecking = false;
 
-  if (state.duelId === 1) {
+  if (!views.duel.classList.contains('active') || data.round === 0) {
     resetDuelUI();
     showView('duel');
   }
 
-  // 更新进度点
   document.querySelectorAll('.round-dot').forEach((d, i) => {
     d.classList.remove('current');
     if (i === state.round) d.classList.add('current');
@@ -1186,32 +1317,32 @@ function hostResolveRound() {
   clearAutoNext();
   stopTimer();
 
-  const myC = !!state.rounds[state.round]?.myCorrect;
-  const oppC = !!state.oppCorrect;
+  const hostCorrect = !!state.rounds[state.round]?.myCorrect;
+  const guestCorrect = !!state.oppCorrect;
   const wasForfeit = state.roundForfeited;
 
-  LOG('info', 'HOST', `房主结算第 ${state.round + 1} 轮`, { myC, oppC, wasForfeit, score:`${state.myScore}:${state.oppScore}` });
+  LOG('info', 'HOST', `房主结算第 ${state.round + 1} 轮`, { hostCorrect, guestCorrect, wasForfeit, score:`${state.myScore}:${state.oppScore}` });
 
-  // 更新分数
-  if (oppC) state.oppScore++;
-  if (oppC) state.oppCorrectCount++;
+  if (guestCorrect) {
+    state.oppScore++;
+    state.oppCorrectCount++;
+  }
   updateScoreUI();
   updateBars();
 
-  // 广播结算
   sendToPeer({
     type: 'resolve',
     round: state.round,
-    myCorrect: myC,
-    oppCorrect: oppC,
-    forfeit: wasForfeit,
-    myScore: state.myScore,
-    oppScore: state.oppScore,
+    hostCorrect,
+    guestCorrect,
+    forfeitBy: wasForfeit ? 'host' : null,
+    hostScore: state.myScore,
+    guestScore: state.oppScore,
     done: state.round + 1 >= ROUND_COUNT
   });
 
-  updateRoundDot(myC, oppC, wasForfeit);
-  showRoundBannerForResult(myC, oppC, wasForfeit);
+  updateRoundDot(hostCorrect, guestCorrect, wasForfeit);
+  showRoundBannerForResult(hostCorrect, guestCorrect, wasForfeit);
 
   setTimeout(() => {
     if (state.forfeited) return;
@@ -1222,7 +1353,6 @@ function hostResolveRound() {
       state.mySubmitted = false;
       state.oppSubmitted = false;
       state.oppCorrect = undefined;
-      // 广播下一轮题目
       sendToPeer({
         type: 'round',
         round: state.round,
@@ -1245,14 +1375,14 @@ function applyResolveFromHost(data) {
   clearAutoNext();
   stopTimer();
 
-  const myC = !!data.myCorrect;
-  const oppC = !!data.oppCorrect;
-  const wasForfeit = !!data.forfeit;
+  const myC = !!data.guestCorrect;
+  const oppC = !!data.hostCorrect;
+  const wasForfeit = !!data.forfeitBy;
 
   LOG('info', 'GUEST', `收到房主结算第 ${data.round + 1} 轮`, { myC, oppC, wasForfeit });
 
-  state.myScore = data.myScore;
-  state.oppScore = data.oppScore;
+  state.myScore = data.guestScore;
+  state.oppScore = data.hostScore;
   if (myC) state.myCorrectCount++;
   if (oppC) state.oppCorrectCount++;
   updateScoreUI();
@@ -1263,7 +1393,7 @@ function applyResolveFromHost(data) {
 
   if (data.done) {
     setTimeout(() => {
-      guestEndDuel(data.myScore, data.oppScore);
+      guestEndDuel(data.guestScore, data.hostScore);
     }, 1500);
   }
 }
@@ -1281,7 +1411,7 @@ function updateRoundDot(myC, oppC, wasForfeit) {
 function showRoundBannerForResult(myC, oppC, wasForfeit) {
   let text, cls;
   if (wasForfeit) {
-    text = oppC ? '放弃本轮 · 对手得分' : '放弃本轮 · 对手未得分';
+    text = oppC ? '有人放弃本轮 · 对手得分' : '有人放弃本轮 · 对手未得分';
     cls = 'forfeit';
   } else if (myC && !oppC) { text = '你赢了这题！'; cls = 'win'; }
   else if (!myC && oppC) { text = '对手赢了这题'; cls = 'lose'; }
@@ -1684,14 +1814,9 @@ function submitMyResult(forcedCorrect) {
   LOG('info', 'SUBMIT', `提交本轮结果: correct=${correct}`, 'role:', state.role);
 
   if (state.role === 'host') {
-    // 房主本地记录对手状态由消息驱动，自己提交后看对手是否已提交
-    if (state.oppSubmitted) {
-      hostResolveRound();
-    } else {
-      LOG('debug', 'HOST', '等待对手提交...');
-    }
+    if (state.oppSubmitted) hostResolveRound();
+    else LOG('debug', 'HOST', '等待对手提交...');
   } else {
-    // 加入方发送给房主
     sendToPeer({ type:'submit', round: state.round, correct });
     LOG('debug', 'GUEST', '已发送提交，等待房主结算');
   }
@@ -1755,7 +1880,6 @@ function forfeitRound() {
     });
   }
 
-  // 通知对手
   sendToPeer({ type:'forfeit-round', round: state.round });
   submitMyResult(false);
 }
@@ -1767,9 +1891,7 @@ const forfeitOverlay = $('forfeitModalOverlay');
 const forfeitRoundOverlay = $('forfeitRoundModalOverlay');
 
 function openForfeitModal() {
-  if (views.duel.classList.contains('active') && !state.forfeited) {
-    forfeitOverlay.classList.add('show');
-  }
+  if (views.duel.classList.contains('active') && !state.forfeited) forfeitOverlay.classList.add('show');
 }
 function closeForfeitModal() { forfeitOverlay.classList.remove('show'); }
 
@@ -1784,22 +1906,17 @@ function closeForfeitRoundModal() { forfeitRoundOverlay.classList.remove('show')
 $('forfeitBtn').addEventListener('click', openForfeitModal);
 $('forfeitModalCloseBtn').addEventListener('click', closeForfeitModal);
 $('forfeitCancelBtn').addEventListener('click', closeForfeitModal);
-forfeitOverlay.addEventListener('click', e => {
-  if (e.target === forfeitOverlay) closeForfeitModal();
-});
+forfeitOverlay.addEventListener('click', e => { if (e.target === forfeitOverlay) closeForfeitModal(); });
 
 $('forfeitRoundBtn').addEventListener('click', openForfeitRoundModal);
 $('forfeitRoundModalCloseBtn').addEventListener('click', closeForfeitRoundModal);
 $('forfeitRoundCancelBtn').addEventListener('click', closeForfeitRoundModal);
-forfeitRoundOverlay.addEventListener('click', e => {
-  if (e.target === forfeitRoundOverlay) closeForfeitRoundModal();
-});
+forfeitRoundOverlay.addEventListener('click', e => { if (e.target === forfeitRoundOverlay) closeForfeitRoundModal(); });
 
 $('forfeitRoundConfirmBtn').addEventListener('click', () => {
   closeForfeitRoundModal();
   forfeitRound();
 });
-
 $('forfeitConfirmBtn').addEventListener('click', () => {
   closeForfeitModal();
   forfeitDuel();
@@ -1825,9 +1942,8 @@ function endDuelByOpponentForfeit() {
   state.forfeited = true;
   state.locked = true;
   state.roundResolved = true;
-  const title = $('resultTitle');
-  title.textContent = '🎉 对手放弃了本局';
-  title.className = 'win';
+  $('resultTitle').textContent = '🎉 对手放弃了本局';
+  $('resultTitle').className = 'win';
   $('resultTrophy').textContent = '🏆';
   showView('result');
 }
@@ -1837,9 +1953,8 @@ function endDuelByDisconnect() {
   state.forfeited = true;
   state.locked = true;
   state.roundResolved = true;
-  const title = $('resultTitle');
-  title.textContent = '⚠️ 对手已断开';
-  title.className = 'lose';
+  $('resultTitle').textContent = '⚠️ 对手已断开';
+  $('resultTitle').className = 'lose';
   $('resultTrophy').textContent = '📡';
   showView('result');
 }
@@ -1912,7 +2027,7 @@ function updateBars() {
   $('myBar').style.width = (state.myScore / ROUND_COUNT * 100) + '%';
   $('oppBar').style.width = (state.oppScore / ROUND_COUNT * 100) + '%';
 }
-function updateOppStatusSubmitted(correct) {
+function updateOppStatusSubmitted() {
   if (state.mode === 'spell') {
     $('oppSpell').className = 'opp-spell answered';
     $('oppSpellLabel').textContent = '对手已提交';
@@ -1933,9 +2048,7 @@ function showRoundBanner(text, cls) {
 // ============================================================
 //  大厅按钮
 // ============================================================
-$('createRoomBtn').addEventListener('click', () => {
-  createRoom();
-});
+$('createRoomBtn').addEventListener('click', createRoom);
 
 $('joinRoomBtn').addEventListener('click', () => {
   const code = $('joinCodeInput').value.trim().toUpperCase();
@@ -1961,8 +2074,18 @@ $('backLobbyFromResultBtn').addEventListener('click', () => {
   destroyPeer();
   showView('lobby');
 });
+
+// 再来一局：带冷却
+let rematchCooldown = false;
 $('rematchBtn').addEventListener('click', () => {
-  LOG('info', 'NAV', '再来一局');
+  if (rematchCooldown) {
+    LOG('debug', 'NAV', '再来一局冷却中，忽略点击');
+    return;
+  }
+  rematchCooldown = true;
+  setTimeout(() => { rematchCooldown = false; }, 1500);
+
+  LOG('info', 'NAV', '再来一局，role:', state.role);
   if (state.role === 'host') {
     sendToPeer({ type:'rematch' });
     hostStartDuel();
@@ -2002,12 +2125,17 @@ document.addEventListener('keydown', e => {
   }
 });
 
+// ============================================================
+//  INIT
+// ============================================================
+loadWordbankFromStorage();
+
 LOG('info', 'INIT', '联机版对决初始化完成', {
   rounds: ROUND_COUNT,
   defaultTime: DEFAULT_ROUND_TIME,
   words: WORD_BANK.length
 });
-console.log('💡 联机版：房主创建房间 → 分享房间码 → 好友加入。Ctrl+Shift+L 打开日志面板');
+console.log('💡 联机版：房主创建房间 → 分享房间码 → 好友加入。支持导入自定义 JSON 词库。Ctrl+Shift+L 打开日志面板');
 </script>
 
 </body>
